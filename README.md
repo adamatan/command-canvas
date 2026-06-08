@@ -2,8 +2,9 @@
 
 A self-contained, single-file web app for building **Minecraft: Java Edition** commands — from a simple `/give` to full 21-game minigame setups with command-block recipes. No build step, no dependencies, no server. Just one HTML file.
 
-🎮 **Live site:** `https://<your-username>.github.io/command-canvas/`
-*(replace `<your-username>` once Pages is enabled — see [Deploy to GitHub Pages](#deploy-to-github-pages))*
+🎮 **Live site:** https://adamatan.github.io/command-canvas/
+
+![Command Canvas screenshot](screenshot.png)
 
 ---
 
@@ -34,54 +35,12 @@ No tooling required — it's a static page.
 
 ```bash
 # clone, then just open the file
-git clone https://github.com/<your-username>/command-canvas.git
+git clone https://github.com/adamatan/command-canvas.git
 cd command-canvas
 open index.html        # macOS  (use "start" on Windows, "xdg-open" on Linux)
 ```
 
 Or double-click `index.html` in a file browser. An internet connection is only used to load two Google Fonts (it still works offline, just with fallback fonts).
-
----
-
-## Deploy to GitHub Pages
-
-The app is served as **`index.html`** at the repository root, so the site loads at the root URL.
-
-1. **Create the repo** on GitHub (e.g. `command-canvas`), public.
-2. **Push your files** (`index.html`, `README.md`) — see [First push](#first-push).
-3. In the repo, go to **Settings → Pages**.
-4. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
-5. Choose **Branch: `main`** and **Folder: `/ (root)`**, then **Save**.
-6. Wait ~1 minute. Your site goes live at:
-   `https://<your-username>.github.io/command-canvas/`
-
-Every push to `main` afterwards redeploys automatically.
-
----
-
-## First push
-
-```bash
-git init
-git add .
-git commit -m "Initial commit: Command Canvas"
-git branch -M main
-git remote add origin https://github.com/<your-username>/command-canvas.git
-git push -u origin main
-```
-
----
-
-## Versioning
-
-For clean version history, tag releases as you go:
-
-```bash
-git tag -a v1.0.0 -m "First public version"
-git push origin v1.0.0
-```
-
-Tagged versions show up under **Releases** on GitHub, and you can browse or roll back to any tag. Consider keeping a `CHANGELOG.md` noting what changed per version (new minigames, command fixes, syntax updates for new Minecraft versions, etc.).
 
 ---
 
