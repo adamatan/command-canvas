@@ -1,0 +1,2411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Command Canvas — Minecraft /summon & /give Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#15161a;
+    --gui:#c6c6c6;
+    --gui-dark:#8b8b8b;
+    --slot:#2a2c33;
+    --slot-deep:#1c1d22;
+    --ink:#1d1d20;
+    --paper:#e8e8e6;
+    --hl:#ffffff;
+    --sh:#373737;
+    --green:#5fa83b;
+    --green-d:#3c7822;
+    --gold:#ffcf48;
+    --emerald:#3be0a3;
+    --red:#d44b4b;
+    --line:#000;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{image-rendering:pixelated}
+  body{
+    font-family:'VT323',monospace;
+    font-size:21px;
+    color:var(--paper);
+    background:var(--bg);
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 2px, transparent 2px 4px),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.25) 0 2px, transparent 2px 4px),
+      radial-gradient(circle at 20% 0%, #23252c 0%, transparent 55%),
+      radial-gradient(circle at 90% 100%, #1b2b1e 0%, transparent 60%);
+    min-height:100vh;
+    padding:28px 16px 60px;
+    line-height:1.15;
+  }
+  .wrap{max-width:880px;margin:0 auto;}
+
+  /* ---- Minecraft bevels ---- */
+  .raise{
+    background:var(--gui);
+    border:3px solid var(--line);
+    box-shadow:inset 3px 3px 0 var(--hl), inset -3px -3px 0 var(--sh);
+  }
+  .slot{
+    background:var(--slot);
+    border:3px solid var(--line);
+    box-shadow:inset 3px 3px 0 rgba(0,0,0,.55), inset -3px -3px 0 rgba(255,255,255,.10);
+  }
+
+  /* ---- Header ---- */
+  header{text-align:center;margin-bottom:22px;}
+  .logo{
+    font-family:'Press Start 2P',monospace;
+    font-size:26px;
+    color:var(--gold);
+    text-shadow:4px 4px 0 #000, 0 0 18px rgba(255,207,72,.25);
+    letter-spacing:1px;
+    line-height:1.5;
+  }
+  .logo .pick{color:var(--emerald);text-shadow:4px 4px 0 #000;}
+  .sub{font-size:20px;color:#9aa0a8;margin-top:10px;letter-spacing:.5px;}
+  .sub b{color:var(--emerald);}
+
+  /* ---- Version bar ---- */
+  .verbar{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:12px 16px;margin-bottom:18px;
+  }
+  .verbar label{font-size:22px;color:var(--ink);text-shadow:1px 1px 0 var(--hl);}
+  select, input[type=text], input[type=number], textarea, input[list]{
+    font-family:'VT323',monospace;font-size:21px;color:var(--paper);
+    background:var(--slot-deep);border:3px solid var(--line);
+    box-shadow:inset 2px 2px 0 rgba(0,0,0,.6);
+    padding:6px 9px;outline:none;
+  }
+  select:focus,input:focus,textarea:focus{box-shadow:inset 2px 2px 0 rgba(0,0,0,.6),0 0 0 2px var(--emerald);}
+  select{cursor:pointer;}
+  .verbar select{flex:1;min-width:200px;}
+
+  /* ---- Tabs ---- */
+  .menu{margin-bottom:18px;}
+  .menu-group{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin-bottom:9px;}
+  .menu-label{font-family:'Press Start 2P',monospace;font-size:9px;color:#8a909a;
+    width:70px;flex:none;text-transform:uppercase;letter-spacing:.5px;}
+  .chip{
+    font-family:'VT323',monospace;font-size:20px;line-height:1;padding:7px 13px;cursor:pointer;color:#1d1d20;
+    background:var(--gui-dark);border:3px solid var(--line);
+    box-shadow:inset 2px 2px 0 rgba(255,255,255,.4), inset -2px -2px 0 rgba(0,0,0,.3);
+  }
+  .chip:hover{filter:brightness(1.08);}
+  .chip.active{background:var(--green);color:#fff;text-shadow:1px 1px 0 #000;
+    box-shadow:inset 2px 2px 0 rgba(255,255,255,.45), inset -2px -2px 0 rgba(0,0,0,.35), 0 0 0 2px var(--emerald);}
+  .chip:not(.active):active{transform:translateY(2px);}
+  .cmd-doc{font-size:21px;color:#9aa0a8;margin-bottom:16px;line-height:1.3;}
+  .gen-pic{margin:0 0 16px;border:3px solid var(--line);box-shadow:inset 2px 2px 0 rgba(0,0,0,.5);background:#15171a;max-width:420px;}
+  .gen-pic svg{display:block;width:100%;height:auto;}
+  .gen-pic:empty{display:none;border:none;box-shadow:none;}
+  .action-field{width:100%;flex:1 1 100%;}
+  .action-select{font-weight:bold;}
+  .subfields{margin-top:10px;padding:12px 12px 2px;border-left:4px solid var(--emerald);
+    background:rgba(60,120,34,.08);border-radius:0 6px 6px 0;}
+  .subfields .row{margin-bottom:8px;}
+
+  /* ---- Panel ---- */
+  .panel{padding:20px;display:none;}
+  .panel.active{display:block;}
+
+  .row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
+  .field{flex:1;min-width:160px;display:flex;flex-direction:column;gap:5px;}
+  .field.grow2{flex:2;}
+  .field > label{font-size:20px;color:var(--ink);text-shadow:1px 1px 0 var(--hl);letter-spacing:.3px;}
+  .field > label .hint{color:#5a5a5a;font-size:17px;}
+  .field input, .field select, .field textarea{width:100%;}
+  textarea{resize:vertical;min-height:64px;line-height:1.25;}
+
+  .toggles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+  .toggle{
+    display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;
+    background:var(--slot);border:3px solid var(--line);
+    box-shadow:inset 2px 2px 0 rgba(0,0,0,.5);
+    padding:7px 11px;font-size:20px;color:#cfd3d8;
+  }
+  .toggle:hover{color:#fff;}
+  .toggle input{appearance:none;width:18px;height:18px;flex:none;
+    background:var(--slot-deep);border:3px solid var(--line);position:relative;cursor:pointer;}
+  .toggle input:checked{background:var(--green);}
+  .toggle input:checked::after{content:"";position:absolute;inset:1px;
+    box-shadow:inset 2px 2px 0 rgba(255,255,255,.5);}
+  .toggle.disabled{opacity:.4;pointer-events:none;}
+
+  .sectitle{
+    font-family:'Press Start 2P',monospace;font-size:12px;color:var(--ink);
+    text-shadow:1px 1px 0 var(--hl);margin:6px 0 12px;letter-spacing:.5px;
+  }
+  .divider{height:3px;background:var(--sh);box-shadow:0 2px 0 var(--hl);margin:18px 0;border:none;}
+
+  /* ---- Enchant rows ---- */
+  #ench-rows{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;}
+  .ench-row{display:flex;gap:8px;align-items:center;}
+  .ench-row input[list]{flex:1;}
+  .ench-row .lvl{width:74px;flex:none;}
+  .btn{
+    font-family:'VT323',monospace;font-size:20px;cursor:pointer;color:#fff;
+    text-shadow:2px 2px 0 #000;padding:8px 16px;
+    background:var(--green);border:3px solid var(--line);
+    box-shadow:inset 2px 2px 0 rgba(255,255,255,.4), inset -2px -2px 0 rgba(0,0,0,.35);
+  }
+  .btn:hover{filter:brightness(1.1);}
+  .btn:active{transform:translateY(2px);box-shadow:inset 2px 2px 0 rgba(0,0,0,.35), inset -2px -2px 0 rgba(255,255,255,.2);}
+  .btn.gray{background:var(--gui-dark);color:#1d1d20;text-shadow:1px 1px 0 var(--hl);}
+  .btn.x{background:var(--red);padding:8px 12px;flex:none;}
+  .btn.small{font-size:18px;padding:6px 12px;}
+
+  /* ---- Output ---- */
+  .output{
+    background:#0c0d10;border:3px solid var(--line);
+    box-shadow:inset 3px 3px 0 rgba(0,0,0,.7), 0 0 0 3px var(--sh), 0 0 0 6px var(--line);
+    padding:16px 18px;margin-top:22px;position:relative;
+  }
+  .output .obar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;flex-wrap:wrap;}
+  .output .otitle{font-family:'Press Start 2P',monospace;font-size:11px;color:var(--emerald);text-shadow:2px 2px 0 #000;}
+  #cmd{
+    font-family:'VT323',monospace;font-size:23px;color:#b8f0c8;line-height:1.35;
+    word-break:break-all;white-space:pre-wrap;
+    background:#07080a;border:3px solid #000;box-shadow:inset 2px 2px 0 rgba(0,0,0,.8);
+    padding:12px 14px;min-height:60px;
+  }
+  #cmd .tok-cmd{color:var(--gold);}
+  #cmd .tok-sel{color:#79c0ff;}
+  #cmd .tok-key{color:#ff9d5c;}
+  #cmd .tok-comment{color:#6b7280;font-style:italic;}
+  #meta{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:18px;color:#7d8590;flex-wrap:wrap;}
+  #meta .warn{color:var(--gold);}
+  #copy{min-width:120px;text-align:center;}
+  #copy.ok{background:var(--emerald);color:#04200f;text-shadow:none;}
+
+  .foot{text-align:center;color:#5b6068;font-size:18px;margin-top:26px;line-height:1.5;}
+  .foot code{color:#8aa;}
+  a{color:var(--emerald);}
+
+  @media (max-width:560px){
+    .logo{font-size:18px;}
+    .chip{font-size:18px;padding:6px 10px;}
+    .menu-label{width:100%;}
+    body{font-size:19px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo"><span class="pick">⛏</span> COMMAND CANVAS</div>
+    <div class="sub">Build <b>/summon</b> &amp; <b>/give</b> commands &middot; Java Edition</div>
+  </header>
+
+  <div class="verbar raise">
+    <label>⛏ Targets the latest Java release / snapshot (1.21.5+, data components)</label>
+  </div>
+
+  <div class="menu" id="cmd-menu"></div>
+
+  <!-- ===================== SUMMON ===================== -->
+  <div class="panel raise active" id="panel-summon">
+    <div class="row">
+      <div class="field grow2">
+        <label for="s-entity">Entity</label>
+        <input list="entity-list" id="s-entity" value="zombie" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Position <span class="hint">~ = relative</span></label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="s-x" value="~" style="text-align:center">
+          <input type="text" id="s-y" value="~" style="text-align:center">
+          <input type="text" id="s-z" value="~" style="text-align:center">
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field grow2">
+        <label for="s-name">Custom name</label>
+        <input type="text" id="s-name" placeholder="(none)">
+      </div>
+      <div class="field">
+        <label for="s-namecolor">Name color</label>
+        <select id="s-namecolor" class="color-select"></select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="s-health">Current health <span class="hint">(Health)</span></label>
+        <input type="number" id="s-health" min="1" step="1" placeholder="vanilla">
+      </div>
+      <div class="field">
+        <label for="s-maxhealth">Max health <span class="hint">(attribute)</span></label>
+        <input type="number" id="s-maxhealth" min="1" step="1" placeholder="vanilla">
+      </div>
+      <div class="field">
+        <label>Rotation <span class="hint">yaw / pitch</span></label>
+        <div style="display:flex;gap:6px;">
+          <input type="number" id="s-yaw" placeholder="yaw" style="text-align:center">
+          <input type="number" id="s-pitch" placeholder="pitch" style="text-align:center">
+        </div>
+      </div>
+    </div>
+
+    <div class="toggles" id="s-toggles">
+      <label class="toggle"><input type="checkbox" id="s-namevis"> Name always visible</label>
+      <label class="toggle"><input type="checkbox" id="s-baby"> Baby</label>
+      <label class="toggle"><input type="checkbox" id="s-noai"> No AI</label>
+      <label class="toggle"><input type="checkbox" id="s-silent"> Silent</label>
+      <label class="toggle"><input type="checkbox" id="s-invuln"> Invulnerable</label>
+      <label class="toggle"><input type="checkbox" id="s-glow"> Glowing</label>
+      <label class="toggle"><input type="checkbox" id="s-nograv"> No gravity</label>
+      <label class="toggle"><input type="checkbox" id="s-persist"> Never despawn</label>
+    </div>
+
+    <hr class="divider">
+    <div class="field">
+      <label for="s-rawnbt">Extra raw NBT <span class="hint">advanced — merged in, e.g. <code>Tags:["boss"]</code></span></label>
+      <input type="text" id="s-rawnbt" placeholder='Tags:["boss"],Team:"red"'>
+    </div>
+    <button class="btn gray small" id="s-example" type="button">✦ Load example (named glowing boss)</button>
+  </div>
+
+  <!-- ===================== GIVE ===================== -->
+  <div class="panel raise" id="panel-give">
+    <div class="row">
+      <div class="field">
+        <label for="g-target">Target selector</label>
+        <select id="g-target">
+          <option value="@p">@p — nearest player</option>
+          <option value="@s">@s — yourself / executor</option>
+          <option value="@a">@a — all players</option>
+          <option value="@r">@r — random player</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="g-user">…or username <span class="hint">overrides selector</span></label>
+        <input type="text" id="g-user" placeholder="(optional)">
+      </div>
+      <div class="field" style="max-width:120px">
+        <label for="g-count">Count</label>
+        <input type="number" id="g-count" value="1" min="1" max="6400">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field grow2">
+        <label for="g-item">Item</label>
+        <input list="item-list" id="g-item" value="diamond_sword" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field grow2">
+        <label for="g-name">Custom name</label>
+        <input type="text" id="g-name" placeholder="(none)">
+      </div>
+      <div class="field">
+        <label for="g-namecolor">Name color</label>
+        <select id="g-namecolor" class="color-select"></select>
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom:14px">
+      <label for="g-lore">Lore <span class="hint">one line per row</span></label>
+      <textarea id="g-lore" placeholder="A blade of legend&#10;Forged in command blocks"></textarea>
+    </div>
+
+    <div class="toggles">
+      <label class="toggle"><input type="checkbox" id="g-unbreak"> Unbreakable</label>
+      <label class="toggle" id="g-glint-wrap"><input type="checkbox" id="g-glint"> Force enchant glow</label>
+    </div>
+
+    <hr class="divider">
+    <div class="sectitle">🎨 Appearance</div>
+    <div class="row">
+      <div class="field" id="g-rarity-wrap">
+        <label for="g-rarity">Name rarity <span class="hint">tints the name</span></label>
+        <select id="g-rarity">
+          <option value="">default</option>
+          <option value="common">common (white)</option>
+          <option value="uncommon">uncommon (yellow)</option>
+          <option value="rare">rare (aqua)</option>
+          <option value="epic">epic (pink)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="g-cmd">Custom model data <span class="hint">resource-pack id</span></label>
+        <input type="number" id="g-cmd" placeholder="(none)">
+      </div>
+      <div class="field" id="g-itemmodel-wrap">
+        <label for="g-itemmodel">Item model override <span class="hint">1.21.4+</span></label>
+        <input type="text" id="g-itemmodel" placeholder="e.g. minecraft:diamond">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field grow2">
+        <label>Armor trim <span class="hint">pattern + material — armor only</span></label>
+        <div style="display:flex;gap:6px;">
+          <select id="g-trim-pat" style="flex:1"></select>
+          <select id="g-trim-mat" style="flex:1"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="g-head">Head owner <span class="hint">player_head only</span></label>
+        <input type="text" id="g-head" placeholder="username">
+      </div>
+    </div>
+
+    <div class="toggles" style="margin-bottom:4px">
+      <label class="toggle"><input type="checkbox" id="g-dye-on"> Dye tint (leather)</label>
+      <input type="color" id="g-dye" value="#a06540" title="dye color"
+             style="width:56px;height:42px;padding:2px;background:var(--slot-deep);border:3px solid var(--line);box-shadow:inset 2px 2px 0 rgba(0,0,0,.6);cursor:pointer">
+    </div>
+
+    <hr class="divider">
+    <div class="sectitle">⚔ Enchantments</div>
+    <div id="ench-rows"></div>
+    <button class="btn gray small" id="add-ench" type="button">+ Add enchantment</button>
+    <button class="btn gray small" id="g-example" type="button" style="margin-left:8px">✦ God sword</button>
+    <button class="btn gray small" id="g-example2" type="button" style="margin-left:8px">✦ Trimmed armor</button>
+  </div>
+
+  <!-- ===================== GENERIC COMMAND PANEL ===================== -->
+  <div class="panel raise" id="panel-generic">
+    <div id="gen-doc" class="cmd-doc"></div>
+    <div id="gen-pic" class="gen-pic"></div>
+    <div id="gen-fields"></div>
+  </div>
+
+  <!-- ===================== OUTPUT ===================== -->
+  <div class="output" id="shared-output">
+    <div class="obar">
+      <div class="otitle">▸ GENERATED COMMAND</div>
+      <button class="btn" id="copy">Copy</button>
+    </div>
+    <div id="cmd"></div>
+    <div id="meta">
+      <span id="charcount"></span>
+      <span id="warn"></span>
+    </div>
+  </div>
+
+  <div class="foot">
+    Paste into chat (press <code>T</code>) or a command block. Requires cheats / OP level&nbsp;2+.<br>
+    Commands over 256 characters must go in a command block, not chat.
+  </div>
+</div>
+
+<!-- datalists -->
+<datalist id="entity-list"></datalist>
+<datalist id="item-list"></datalist>
+<datalist id="ench-list"></datalist>
+<datalist id="block-list"></datalist>
+<datalist id="effect-list"></datalist>
+<datalist id="adv-list"></datalist>
+
+<script>
+/* ---------------------------------------------------------------- data */
+const MC_COLORS = ["black","dark_blue","dark_green","dark_aqua","dark_red","dark_purple","gold","gray","dark_gray","blue","green","aqua","red","light_purple","yellow","white"];
+
+const ENTITIES = ["zombie","skeleton","creeper","spider","cave_spider","enderman","witch","slime","magma_cube","blaze","ghast","husk","drowned","stray","bogged","wither_skeleton","piglin","piglin_brute","zombified_piglin","hoglin","zoglin","breeze","creaking","vex","vindicator","evoker","pillager","ravager","illusioner","silverfish","endermite","phantom","guardian","elder_guardian","shulker","warden","wither","ender_dragon","villager","wandering_trader","iron_golem","snow_golem","allay","armadillo","axolotl","bee","camel","cat","chicken","cow","dolphin","donkey","fox","frog","goat","horse","llama","mooshroom","mule","ocelot","panda","parrot","pig","polar_bear","rabbit","sheep","sniffer","strider","turtle","wolf","trader_llama","tadpole","armor_stand","item_frame","glow_item_frame","painting","tnt","falling_block","experience_orb","area_effect_cloud","marker","item","arrow","fireball","boat","minecart"];
+
+const ITEMS = ["diamond_sword","netherite_sword","iron_sword","golden_sword","stone_sword","wooden_sword","mace","trident","bow","crossbow","shield","netherite_pickaxe","diamond_pickaxe","iron_pickaxe","netherite_axe","diamond_axe","netherite_shovel","diamond_shovel","netherite_hoe","fishing_rod","shears","flint_and_steel","spyglass","brush","elytra","netherite_helmet","netherite_chestplate","netherite_leggings","netherite_boots","diamond_helmet","diamond_chestplate","diamond_leggings","diamond_boots","iron_helmet","iron_chestplate","iron_leggings","iron_boots","golden_helmet","golden_chestplate","golden_leggings","golden_boots","chainmail_chestplate","leather_helmet","leather_chestplate","leather_leggings","leather_boots","leather_horse_armor","turtle_helmet","player_head","totem_of_undying","enchanted_golden_apple","golden_apple","ender_pearl","ender_eye","nether_star","diamond","emerald","netherite_ingot","netherite_scrap","gold_ingot","iron_ingot","experience_bottle","name_tag","saddle","lead","written_book","enchanted_book","potion","splash_potion","lingering_potion","tipped_arrow","firework_rocket","music_disc_pigstep","heart_of_the_sea","conduit","beacon","dragon_egg","command_block","barrier","structure_void","spawner","tnt","obsidian","bedrock","oak_planks","stone","cobblestone","dirt","glass","glowstone","sea_lantern","redstone","torch","cake","bread","cooked_beef","golden_carrot","zombie_spawn_egg","creeper_spawn_egg","villager_spawn_egg","axolotl_bucket","bucket","water_bucket","lava_bucket"];
+
+/* [id, vanilla max level] */
+const ENCHANTS = [
+ ["sharpness",5],["smite",5],["bane_of_arthropods",5],["knockback",2],["fire_aspect",2],["looting",3],["sweeping_edge",3],
+ ["efficiency",5],["silk_touch",1],["unbreaking",3],["fortune",3],
+ ["power",5],["punch",2],["flame",1],["infinity",1],
+ ["protection",4],["fire_protection",4],["feather_falling",4],["blast_protection",4],["projectile_protection",4],["respiration",3],["aqua_affinity",1],["thorns",3],["depth_strider",3],["frost_walker",2],["soul_speed",3],["swift_sneak",3],
+ ["mending",1],["curse_of_binding",1],["curse_of_vanishing",1],
+ ["luck_of_the_sea",3],["lure",3],
+ ["loyalty",3],["impaling",5],["riptide",3],["channeling",1],
+ ["multishot",1],["quick_charge",3],["piercing",4],
+ ["density",5],["breach",4],["wind_burst",3]
+];
+const ENCH_MAX = Object.fromEntries(ENCHANTS);
+
+const TRIM_PATTERNS = ["sentry","vex","wild","coast","dune","wayfinder","raiser","shaper","host","ward","silence","tide","snout","rib","eye","spire","flow","bolt"];
+const TRIM_MATERIALS = ["iron","copper","gold","lapis","emerald","diamond","netherite","redstone","amethyst","quartz","resin"];
+
+/* ---------------------------------------------------------------- data for new commands */
+const BLOCKS = ["stone","granite","diorite","andesite","deepslate","cobblestone","dirt","grass_block","sand","red_sand","gravel","oak_planks","spruce_planks","oak_log","glass","tinted_glass","glowstone","sea_lantern","obsidian","crying_obsidian","bedrock","netherrack","end_stone","quartz_block","gold_block","diamond_block","emerald_block","iron_block","netherite_block","redstone_block","copper_block","tnt","sponge","ice","packed_ice","blue_ice","snow_block","clay","bricks","stone_bricks","bookshelf","crafting_table","furnace","chest","barrel","beacon","command_block","barrier","light","structure_void","water","lava","oak_leaves","white_wool","black_wool","red_concrete","blue_concrete","lime_concrete","white_concrete","black_concrete","magma_block","slime_block","honey_block","scaffolding","ladder","torch","redstone_lamp","note_block","jukebox","amethyst_block","moss_block","mud","dripstone_block","calcite","tuff","sculk","sculk_catalyst","reinforced_deepslate"];
+
+const EFFECTS = ["speed","slowness","haste","mining_fatigue","strength","instant_health","instant_damage","jump_boost","nausea","regeneration","resistance","fire_resistance","water_breathing","invisibility","blindness","night_vision","hunger","weakness","poison","wither","health_boost","absorption","saturation","glowing","levitation","luck","unluck","slow_falling","conduit_power","dolphins_grace","bad_omen","hero_of_the_village","darkness","trial_omen","raid_omen","wind_charged","weaving","oozing","infested"];
+
+const ADVANCEMENTS = ["minecraft:story/root","minecraft:story/mine_stone","minecraft:story/upgrade_tools","minecraft:story/smelt_iron","minecraft:story/obtain_armor","minecraft:story/lava_bucket","minecraft:story/iron_tools","minecraft:story/deflect_arrow","minecraft:story/form_obsidian","minecraft:story/mine_diamond","minecraft:story/enchant_item","minecraft:story/cure_zombie_villager","minecraft:story/follow_ender_eye","minecraft:story/enter_the_nether","minecraft:story/enter_the_end","minecraft:nether/root","minecraft:nether/obtain_ancient_debris","minecraft:nether/get_wither_skull","minecraft:nether/summon_wither","minecraft:nether/create_beacon","minecraft:nether/find_bastion","minecraft:nether/all_potions","minecraft:end/root","minecraft:end/kill_dragon","minecraft:end/dragon_egg","minecraft:end/levitate","minecraft:end/elytra","minecraft:adventure/root","minecraft:adventure/kill_a_mob","minecraft:adventure/trade","minecraft:adventure/sleep_in_bed","minecraft:adventure/totem_of_undying","minecraft:adventure/adventuring_time","minecraft:husbandry/root","minecraft:husbandry/breed_an_animal","minecraft:husbandry/tame_an_animal","minecraft:husbandry/plant_seed","minecraft:husbandry/balanced_diet"];
+
+// [name, type]; common rules first, then alphabetical
+const GAMERULES = [
+  ["keepInventory","bool"],["doDaylightCycle","bool"],["doMobSpawning","bool"],["mobGriefing","bool"],
+  ["doWeatherCycle","bool"],["doFireTick","bool"],["doImmediateRespawn","bool"],["naturalRegeneration","bool"],
+  ["showDeathMessages","bool"],["randomTickSpeed","int"],["fallDamage","bool"],["doInsomnia","bool"],
+  ["announceAdvancements","bool"],["commandBlockOutput","bool"],["doEntityDrops","bool"],["doMobLoot","bool"],
+  ["doTileDrops","bool"],["doLimitedCrafting","bool"],["doPatrolSpawning","bool"],["doTraderSpawning","bool"],
+  ["doWardenSpawning","bool"],["drowningDamage","bool"],["fireDamage","bool"],["freezeDamage","bool"],
+  ["disableRaids","bool"],["forgiveDeadPlayers","bool"],["universalAnger","bool"],["logAdminCommands","bool"],
+  ["sendCommandFeedback","bool"],["reducedDebugInfo","bool"],["spectatorsGenerateChunks","bool"],
+  ["lavaSourceConversion","bool"],["waterSourceConversion","bool"],["globalSoundEvents","bool"],
+  ["doVinesSpread","bool"],["enderPearlsVanishOnDeath","bool"],["projectilesCanBreakBlocks","bool"],
+  ["blockExplosionDropDecay","bool"],["mobExplosionDropDecay","bool"],["tntExplosionDropDecay","bool"],
+  ["maxCommandChainLength","int"],["maxEntityCramming","int"],["spawnRadius","int"],
+  ["playersSleepingPercentage","int"],["snowAccumulationHeight","int"],["spawnChunkRadius","int"]
+];
+const RULE_TYPE = Object.fromEntries(GAMERULES);
+
+/* ---------------------------------------------------------------- populate */
+function fillDatalist(id, arr){ document.getElementById(id).innerHTML = arr.map(v=>`<option value="${v}">`).join(""); }
+fillDatalist("entity-list", ENTITIES);
+fillDatalist("item-list", ITEMS);
+fillDatalist("ench-list", ENCHANTS.map(e=>e[0]));
+fillDatalist("block-list", BLOCKS);
+fillDatalist("effect-list", EFFECTS);
+fillDatalist("adv-list", ADVANCEMENTS);
+document.querySelectorAll(".color-select").forEach(sel=>{
+  sel.innerHTML = `<option value="">default</option>` + MC_COLORS.map(c=>`<option value="${c}">${c.replace(/_/g," ")}</option>`).join("");
+});
+document.getElementById("g-trim-pat").innerHTML = `<option value="">no trim — pattern</option>` + TRIM_PATTERNS.map(p=>`<option value="${p}">${p}</option>`).join("");
+document.getElementById("g-trim-mat").innerHTML = `<option value="">material</option>` + TRIM_MATERIALS.map(m=>`<option value="${m}">${m}</option>`).join("");
+
+
+/* ---------------------------------------------------------------- helpers */
+// Build a JSON text component then wrap it as a single-quoted SNBT string.
+function textComp(text, color){
+  const o = {text:text};
+  if(color) o.color = color;
+  return snbt(JSON.stringify(o));
+}
+function snbt(jsonStr){
+  // embed JSON inside an SNBT single-quoted string: escape \ then '
+  return "'" + jsonStr.replace(/\\/g,"\\\\").replace(/'/g,"\\'") + "'";
+}
+const $ = id => document.getElementById(id);
+const val = id => $(id).value.trim();
+const chk = id => $(id).checked;
+
+/* ---------------------------------------------------------------- summon */
+function buildSummon(version){
+  const entity = (val("s-entity") || "zombie").replace(/^minecraft:/,"");
+  const x=val("s-x")||"~", y=val("s-y")||"~", z=val("s-z")||"~";
+  const nbt = [];
+
+  const name = val("s-name");
+  if(name) nbt.push("CustomName:" + textComp(name, val("s-namecolor")));
+  if(chk("s-namevis")) nbt.push("CustomNameVisible:1b");
+
+  const hp = val("s-health");
+  if(hp) nbt.push("Health:" + parseFloat(hp) + "f");
+
+  const maxhp = val("s-maxhealth");
+  if(maxhp){
+    const m = parseFloat(maxhp);
+    if(version==="legacy") nbt.push(`Attributes:[{Name:"generic.max_health",Base:${m}}]`);
+    else nbt.push(`attributes:[{id:"minecraft:max_health",base:${m}}]`); // 1.21.2+ id
+  }
+
+  if(chk("s-baby"))    nbt.push("IsBaby:1b");
+  if(chk("s-noai"))    nbt.push("NoAI:1b");
+  if(chk("s-silent"))  nbt.push("Silent:1b");
+  if(chk("s-invuln"))  nbt.push("Invulnerable:1b");
+  if(chk("s-glow"))    nbt.push("Glowing:1b");
+  if(chk("s-nograv"))  nbt.push("NoGravity:1b");
+  if(chk("s-persist")) nbt.push("PersistenceRequired:1b");
+
+  const yaw=val("s-yaw"), pitch=val("s-pitch");
+  if(yaw!=="" || pitch!==""){
+    nbt.push(`Rotation:[${parseFloat(yaw)||0}f,${parseFloat(pitch)||0}f]`);
+  }
+
+  const raw = val("s-rawnbt");
+  if(raw) nbt.push(raw);
+
+  let cmd = `/summon minecraft:${entity} ${x} ${y} ${z}`;
+  if(nbt.length) cmd += " {" + nbt.join(",") + "}";
+  return cmd;
+}
+
+/* ---------------------------------------------------------------- give */
+function buildGive(version){
+  const user = val("g-user");
+  const target = user ? user : $("g-target").value;
+  const item = (val("g-item") || "stone").replace(/^minecraft:/,"");
+  const count = Math.max(1, parseInt(val("g-count")||"1",10));
+
+  const name  = val("g-name");
+  const color = val("g-namecolor");
+  const lore  = $("g-lore").value.split("\n").map(l=>l.trim()).filter(Boolean);
+  const unbreak = chk("g-unbreak");
+  const glint   = chk("g-glint");
+  const cmd_int = val("g-cmd");
+
+  // appearance
+  const rarity    = val("g-rarity");
+  const itemModel = val("g-itemmodel").replace(/^minecraft:/,"");
+  const trimPat   = val("g-trim-pat");
+  const trimMat   = val("g-trim-mat");
+  const head      = val("g-head");
+  const dyeOn     = chk("g-dye-on");
+  const dyeInt    = parseInt($("g-dye").value.slice(1), 16); // #rrggbb -> int
+
+  // collect enchantments
+  const enchs = [];
+  document.querySelectorAll(".ench-row").forEach(r=>{
+    const id = r.querySelector("input[list]").value.trim().replace(/^minecraft:/,"");
+    const lv = parseInt(r.querySelector(".lvl").value,10);
+    if(id && lv>0) enchs.push([id, lv]);
+  });
+
+  let command;
+
+  if(version==="legacy"){
+    // ---- legacy NBT (1.13–1.20.4) ----
+    const root = [];
+    const display = [];
+    if(name) display.push("Name:" + textComp(name,color));
+    if(lore.length) display.push("Lore:[" + lore.map(l=>textComp(l)).join(",") + "]");
+    if(dyeOn) display.push("color:" + dyeInt);
+    if(display.length) root.push("display:{" + display.join(",") + "}");
+    if(enchs.length) root.push("Enchantments:[" + enchs.map(([id,lv])=>`{id:"minecraft:${id}",lvl:${lv}}`).join(",") + "]");
+    if(unbreak) root.push("Unbreakable:1b");
+    if(cmd_int) root.push("CustomModelData:" + parseInt(cmd_int,10));
+    if(trimPat && trimMat) root.push(`Trim:{pattern:"minecraft:${trimPat}",material:"minecraft:${trimMat}"}`);
+    if(head) root.push(`SkullOwner:"${head}"`);
+    // rarity, item_model and glint-override are components-only (1.20.5+) — omitted in legacy
+    const nbt = root.length ? "{" + root.join(",") + "}" : "";
+    command = `/give ${target} minecraft:${item}${nbt} ${count}`;
+  } else {
+    // ---- data components (1.20.5+) ----
+    const comps = [];
+    if(name) comps.push("custom_name=" + textComp(name,color));
+    if(lore.length) comps.push("lore=[" + lore.map(l=>textComp(l)).join(",") + "]");
+    if(enchs.length){
+      const body = enchs.map(([id,lv])=>`"minecraft:${id}":${lv}`).join(",");
+      comps.push(version==="latest" ? `enchantments={${body}}` : `enchantments={levels:{${body}}}`);
+    }
+    if(unbreak) comps.push("unbreakable={}");
+    if(glint)   comps.push("enchantment_glint_override=true");
+    if(rarity)  comps.push(`rarity="${rarity}"`);
+    if(dyeOn)   comps.push(version==="latest" ? `dyed_color=${dyeInt}` : `dyed_color={rgb:${dyeInt}}`);
+    if(trimPat && trimMat) comps.push(`trim={pattern:"minecraft:${trimPat}",material:"minecraft:${trimMat}"}`);
+    if(head)    comps.push(`profile="${head}"`);
+    if(itemModel) comps.push(`item_model="minecraft:${itemModel}"`); // 1.21.4+
+    if(cmd_int){
+      const n = parseInt(cmd_int,10);
+      comps.push(version==="latest" ? `custom_model_data={floats:[${n}]}` : `custom_model_data=${n}`);
+    }
+    const c = comps.length ? "[" + comps.join(",") + "]" : "";
+    command = `/give ${target} minecraft:${item}${c} ${count}`;
+  }
+  return command;
+}
+
+/* ---------------------------------------------------------------- syntax highlight (cosmetic) */
+function highlight(cmd){
+  let h = cmd
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  h = h.replace(/^(#.*)$/gm, '<span class="tok-comment">$1</span>');   // comment lines in recipes
+  h = h.replace(/^(\/[a-z]+)/gm, '<span class="tok-cmd">$1</span>');   // command at start of each line
+  h = h.replace(/(@[parse])/g, '<span class="tok-sel">$1</span>');
+  return h;
+}
+
+/* ---------------------------------------------------------------- render */
+let activeCmd = "summon";
+const version = "latest";   // tool now always targets the latest release / snapshot
+function render(){
+  let cmd;
+  if(activeCmd==="summon")      cmd = buildSummon(version);
+  else if(activeCmd==="give")   cmd = buildGive(version);
+  else { const c = GEN[activeCmd]; applyShowIf(c); cmd = c.build(collectGeneric(c)); }
+
+  $("cmd").innerHTML = highlight(cmd);
+  window.__cmd = cmd;
+
+  const multi = cmd.includes("\n");
+  if(multi){
+    const steps = (cmd.match(/^\//gm)||[]).length;
+    $("charcount").textContent = steps + " commands";
+    $("warn").innerHTML = '<span style="color:#9aa">multi-step — place in command blocks</span>';
+  } else {
+    $("charcount").textContent = cmd.length + " chars";
+    $("warn").innerHTML = cmd.length > 256
+      ? '<span class="warn">⚠ Over 256 — use a command block</span>'
+      : "";
+  }
+}
+
+/* ---------------------------------------------------------------- enchant row UI */
+function addEnchRow(id="", lv=""){
+  const row = document.createElement("div");
+  row.className = "ench-row";
+  row.innerHTML = `
+    <input list="ench-list" placeholder="enchantment id" value="${id}" autocomplete="off">
+    <input type="number" class="lvl" min="1" max="255" placeholder="lvl" value="${lv}">
+    <button class="btn x" type="button" title="remove">✕</button>`;
+  const idInput = row.querySelector("input[list]");
+  const lvInput = row.querySelector(".lvl");
+  // auto-fill vanilla max level when an enchant is chosen and level is blank
+  idInput.addEventListener("change", ()=>{
+    const key = idInput.value.trim().replace(/^minecraft:/,"");
+    if(!lvInput.value && ENCH_MAX[key]) lvInput.value = ENCH_MAX[key];
+    render();
+  });
+  idInput.addEventListener("input", render);
+  lvInput.addEventListener("input", render);
+  row.querySelector(".btn.x").addEventListener("click", ()=>{ row.remove(); render(); });
+  $("ench-rows").appendChild(row);
+}
+
+/* ---------------------------------------------------------------- generic command engine */
+const escAttr = s => String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function elField(f, prefix){
+  prefix = prefix || "gen";
+  const id = prefix + "-" + f.key;
+  let inner = "";
+  switch(f.type){
+    case "select":
+      inner = `<select id="${id}">` + f.options.map(o=>{const [v,l]=Array.isArray(o)?o:[o,o]; return `<option value="${v}"${f.default!=null&&String(v)===String(f.default)?" selected":""}>${l}</option>`;}).join("") + `</select>`;
+      break;
+    case "selector": {
+      const def = f.def || "@p";
+      inner = `<div style="display:flex;gap:6px">
+        <select id="${id}__sel" style="flex:1">` +
+        ["@p","@s","@a","@e","@r"].map(s=>`<option value="${s}"${s===def?" selected":""}>${s}</option>`).join("") +
+        `</select><input type="text" id="${id}__custom" placeholder="or name" style="flex:1"></div>`;
+      break;
+    }
+    case "text":
+      inner = `<input type="text" id="${id}" value="${escAttr(f.default)}" placeholder="${escAttr(f.placeholder)}">`;
+      break;
+    case "number":
+      inner = `<input type="number" id="${id}" value="${f.default??""}"${f.min!=null?` min="${f.min}"`:""}${f.max!=null?` max="${f.max}"`:""}${f.step!=null?` step="${f.step}"`:""}>`;
+      break;
+    case "coords":
+      inner = `<div style="display:flex;gap:6px">` + ["x","y","z"].map(a=>`<input type="text" id="${id}__${a}" value="~" style="text-align:center">`).join("") + `</div>`;
+      break;
+    case "triple":
+      inner = `<div style="display:flex;gap:6px">` + [0,1,2].map(i=>`<input type="number" id="${id}__${i}" value="${(f.default&&f.default[i])??0}" step="${f.step||0.1}" style="text-align:center">`).join("") + `</div>`;
+      break;
+    case "toggle":
+      return `<label class="toggle" data-fkey="${f.key}"><input type="checkbox" id="${id}"${f.default?" checked":""}> ${f.label}</label>`;
+    case "datalist":
+      inner = `<input list="${f.list}" id="${id}" value="${escAttr(f.default)}" placeholder="${escAttr(f.placeholder)}" autocomplete="off">`;
+      break;
+    case "color":
+      inner = `<select id="${id}" class="color-select-gen"></select>`;
+      break;
+    case "action": {
+      const acts = f.actions || ACTIONS;
+      const opts = acts.map(a=>`<option value="${a}">${actionLabel(a)}</option>`).join("");
+      return `<div class="field action-field" data-fkey="${f.key}">
+        <label>${f.label}${f.hint?` <span class="hint">${f.hint}</span>`:""}</label>
+        <select id="${id}__act" class="action-select">${opts}</select>
+        <div class="subfields" id="${id}__subwrap"></div>
+      </div>`;
+    }
+  }
+  return `<div class="field" data-fkey="${f.key}"><label>${f.label}${f.hint?` <span class="hint">${f.hint}</span>`:""}</label>${inner}</div>`;
+}
+
+function collectFields(fields, prefix){
+  prefix = prefix || "gen";
+  const v = {};
+  fields.forEach(f=>{
+    const id = prefix + "-" + f.key;
+    switch(f.type){
+      case "selector": { const sel=($(id+"__sel")||{}).value||"@p"; const c=(($(id+"__custom")||{}).value||"").trim(); v[f.key]=c||sel; break; }
+      case "coords":  v[f.key] = ["x","y","z"].map(a=>(($(id+"__"+a)||{}).value||"~").trim()||"~").join(" "); break;
+      case "triple":  v[f.key] = [0,1,2].map(i=>{ const n=parseFloat(($(id+"__"+i)||{}).value); return isNaN(n)?0:n; }); break;
+      case "toggle":  v[f.key] = ($(id)||{}).checked||false; break;
+      case "action": {
+        const act = ($(id+"__act")||{}).value || (f.actions||ACTIONS)[0];
+        const sub = GEN[act];
+        const subV = sub ? collectFields(sub.fields, id+"__sub") : {};
+        v[f.key] = sub ? sub.build(subV).replace(/^\//,"").trim() : "";
+        v[f.key+"__act"] = act;
+        break;
+      }
+      default:        v[f.key] = (($(id)||{}).value||"").trim(); break;
+    }
+  });
+  return v;
+}
+function collectGeneric(cmd){ return collectFields(cmd.fields, "gen"); }
+
+function applyShowIfFields(fields, prefix, rootEl){
+  const v = collectFields(fields, prefix);
+  fields.forEach(f=>{
+    if(f.showIf){
+      const wrap = rootEl.querySelector(`[data-fkey="${f.key}"]`);
+      if(wrap) wrap.style.display = f.showIf(v) ? "" : "none";
+    }
+    if(f.type==="action"){
+      const id = prefix + "-" + f.key;
+      const subwrap = $(id+"__subwrap");
+      const act = ($(id+"__act")||{}).value;
+      if(subwrap && GEN[act]) applyShowIfFields(GEN[act].fields, id+"__sub", subwrap);
+    }
+  });
+}
+function applyShowIf(cmd){ applyShowIfFields(cmd.fields, "gen", $("gen-fields")); }
+
+function renderFieldsInto(rootEl, fields, prefix){
+  let rows="", toggles="";
+  fields.forEach(f=>{ if(f.type==="toggle") toggles+=elField(f, prefix); else rows+=elField(f, prefix); });
+  rootEl.innerHTML = (rows?`<div class="row">${rows}</div>`:"") + (toggles?`<div class="toggles">${toggles}</div>`:"");
+  rootEl.querySelectorAll(".color-select-gen").forEach(sel=>{
+    sel.innerHTML = `<option value="">default</option>` + MC_COLORS.map(c=>`<option value="${c}">${c.replace(/_/g," ")}</option>`).join("");
+  });
+  fields.forEach(f=>{ if(f.type==="action") initActionField(f, prefix); });
+  applyShowIfFields(fields, prefix, rootEl);
+}
+function initActionField(f, prefix){
+  const id = prefix + "-" + f.key;
+  const actSel = $(id+"__act");
+  const subwrap = $(id+"__subwrap");
+  if(!actSel || !subwrap) return;
+  const renderSub = ()=>{ const g = GEN[actSel.value]; if(g) renderFieldsInto(subwrap, g.fields, id+"__sub"); };
+  renderSub();
+  actSel.addEventListener("change", ()=>{ renderSub(); render(); });
+}
+function renderGenericFields(cmd){
+  renderFieldsInto($("gen-fields"), cmd.fields, "gen");
+  $("gen-doc").textContent = cmd.doc || "";
+  renderPic(cmd);
+}
+// draw the top-down schematic preview for a minigame (if it has one)
+function renderPic(cmd){
+  const el = $("gen-pic"); if(!el) return;
+  if(cmd && typeof cmd.pic === "function"){
+    el.innerHTML = `<svg viewBox="0 0 200 152" xmlns="http://www.w3.org/2000/svg">${PIC.bg}${cmd.pic()}</svg>`;
+  } else el.innerHTML = "";
+}
+// tiny SVG primitives for the game previews (top-down schematics)
+const PIC = {
+  bg:'<rect x="0" y="0" width="200" height="152" fill="#15171a"/>',
+  arena:(f,s)=>`<rect x="12" y="8" width="176" height="116" rx="3" fill="${f}" stroke="${s||'#6b7280'}" stroke-width="5"/>`,
+  r:(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`,
+  c:(x,y,rad,f)=>`<circle cx="${x}" cy="${y}" r="${rad}" fill="${f}"/>`,
+  pillar:(x,y)=>`<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="#9a9a9a" stroke="#555" stroke-width="2"/>`,
+  tree:(x,y)=>`<rect x="${x-1.5}" y="${y-1}" width="3" height="7" fill="#6b4a2b"/><circle cx="${x}" cy="${y-2}" r="6.5" fill="#3f7d3a"/><circle cx="${x-3}" cy="${y}" r="4" fill="#356b30"/><circle cx="${x+3}" cy="${y}" r="4" fill="#4a8a44"/>`,
+  house:(x,y)=>`<rect x="${x-9}" y="${y-5}" width="18" height="14" fill="#9b7748" stroke="#5a3f28" stroke-width="2"/><polygon points="${x-11},${y-5} ${x},${y-13} ${x+11},${y-5}" fill="#8a3b2b"/><rect x="${x-2.5}" y="${y+3}" width="5" height="6" fill="#2e2113"/>`,
+  wall:(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#7a6a55" stroke="#4a3f30" stroke-width="1.5"/>`,
+  p:(x,y,col)=>`<circle cx="${x}" cy="${y}" r="3.6" fill="${col||'#eaeaea'}" stroke="#000" stroke-width="1"/>`,
+  star:(x,y,f)=>`<path transform="translate(${x},${y})" d="M0,-7 2,-2 7,-2 3,1 4,6 0,3 -4,6 -3,1 -7,-2 -2,-2 Z" fill="${f}"/>`,
+  cap:(t)=>`<text x="100" y="146" font-family="monospace" font-size="12" fill="#7c848c" text-anchor="middle">${t}</text>`,
+  // an arena with floor color f and wall color s, returns the two layers
+  base:(f,s)=>`<rect x="12" y="8" width="176" height="116" rx="3" fill="${f}" stroke="${s||'#6b7280'}" stroke-width="5"/>`,
+};
+
+const mc = s => "minecraft:" + (s||"").replace(/^minecraft:/,"");
+const fl = n => (Number.isFinite(n)?n:0) + "f";
+// raw JSON text component (for /title, /tellraw — NOT wrapped in SNBT single-quotes)
+function jsonComp(text, color){ const o={text:text}; if(color) o.color=color; return JSON.stringify(o); }
+
+// actions that can be picked as the "then"/body of a trigger, if/then, while, etc.
+const ACTIONS = ["title","say","effect","tp","gamemode","xp","time","weather","difficulty","custom"];
+const ACTION_LABELS = { title:"show a title / message", say:"send a chat message", effect:"apply an effect",
+  tp:"teleport", gamemode:"set game mode", xp:"give experience", time:"set time", weather:"set weather",
+  difficulty:"set difficulty", custom:"custom command (type it)" };
+const actionLabel = a => ACTION_LABELS[a] || (GEN[a] && GEN[a].label) || a;
+
+// shared condition fields + builder, reused by if→then, if/then/else, and while
+const COND_FIELDS = [
+  {key:"test",type:"select",label:"Condition",options:[["entity","an entity exists"],["score","a score matches"],["block","a block sits at a spot"]]},
+  {key:"entsel",type:"selector",label:"Entity",def:"@a",hint:"e.g. @a[scores={ready=1..}]",showIf:v=>v.test==="entity"},
+  {key:"sholder",type:"selector",label:"Score holder",def:"@p",showIf:v=>v.test==="score"},
+  {key:"sobj",type:"text",label:"Objective",placeholder:"ready",showIf:v=>v.test==="score"},
+  {key:"srange",type:"text",label:"Matches",hint:"1 · 1.. · 3..5",placeholder:"1..",showIf:v=>v.test==="score"},
+  {key:"bpos",type:"coords",label:"Position",showIf:v=>v.test==="block"},
+  {key:"bid",type:"datalist",list:"block-list",label:"Block",default:"redstone_block",showIf:v=>v.test==="block"},
+];
+function condStr(v){
+  if(v.test==="entity") return `entity ${v.entsel}`;
+  if(v.test==="score")  return `score ${v.sholder} ${v.sobj||"obj"} matches ${v.srange||"1.."}`;
+  return `block ${v.bpos} ${mc(v.bid||"redstone_block")}`;
+}
+const cword = v => (v.cword||"ready").replace(/[^A-Za-z0-9_]/g,"") || "ready";
+
+// arena helpers: offset one coord token by d (handles ~, ~n, and absolute numbers)
+function axPM(tok, d){
+  tok = (tok||"~").trim(); d = Number(d)||0;
+  if(tok[0]==="~"){ const b=parseFloat(tok.slice(1))||0; const n=b+d; return "~"+(n===0?"":n); }
+  const n=parseFloat(tok); return isNaN(n)?tok : String(n+d);
+}
+function box(center, r, dyLo, dyHi){
+  const p = (center||"~ ~ ~").split(/\s+/); const [x,y,z]=[p[0]||"~",p[1]||"~",p[2]||"~"];
+  return `${axPM(x,-r)} ${axPM(y,dyLo)} ${axPM(z,-r)} ${axPM(x,r)} ${axPM(y,dyHi)} ${axPM(z,r)}`;
+}
+// standard minigame recipe header: name + plain-language how-to-play (one or more lines)
+function mgTop(name, howLines){
+  if(typeof howLines==="string") howLines=[howLines];
+  return [`# ===== ${name} =====`, ...howLines.map(l=>"# "+l), `#`];
+}
+// pick a contrasting accent block for a given wall block (for trim + towers)
+const ARENA_ACCENT = {
+  stone_bricks:"chiseled_stone_bricks", mossy_stone_bricks:"chiseled_stone_bricks",
+  cobblestone:"stone_bricks", deepslate_bricks:"chiseled_deepslate",
+  polished_andesite:"andesite", smooth_stone:"polished_andesite",
+  cut_sandstone:"chiseled_sandstone", sandstone:"cut_sandstone",
+  oak_planks:"stripped_oak_log", spruce_planks:"stripped_spruce_log", grass_block:"stripped_oak_log",
+  polished_blackstone_bricks:"gilded_blackstone", polished_blackstone:"chiseled_polished_blackstone",
+};
+// build a good-looking arena: walls + accent trim ring + open roof + floor + four corner towers
+function arenaWalls(center, r, h, floor, wall, accent){
+  accent = accent || ARENA_ACCENT[wall] || wall;
+  return [
+    `/fill ${box(center,r,0,h)} minecraft:${wall} hollow`,
+    `/fill ${box(center,r,h,h)} minecraft:${accent} hollow   # accent trim along the top (also opens the roof)`,
+    `/fill ${box(center,r,0,0)} minecraft:${floor}`,
+    pillar(center, r, r, h+3, accent) + `   # corner tower`,
+    pillar(center, -r, r, h+3, accent),
+    pillar(center, r, -r, h+3, accent),
+    pillar(center, -r, -r, h+3, accent),
+  ];
+}
+// a single pillar at an x/z offset from center
+function pillar(center, dx, dz, h, block){
+  const p=(center||"~ ~ ~").split(/\s+/), x=p[0]||"~", y=p[1]||"~", z=p[2]||"~";
+  return `/fill ${axPM(x,dx)} ${axPM(y,1)} ${axPM(z,dz)} ${axPM(x,dx)} ${axPM(y,h)} ${axPM(z,dz)} minecraft:${block}`;
+}
+// two fields that let any logic command double as a /trigger chat trigger
+const CHAT_FIELDS = [
+  {key:"chat",type:"select",label:"Also a chat trigger?",options:[["no","no"],["yes","yes \u2014 fire on /trigger <word>"]]},
+  {key:"cword",type:"text",label:"Chat word",hint:"players type /trigger this",default:"ready",showIf:v=>v.chat==="yes"},
+];
+// wrap chain command(s) in the 4-block /trigger scaffolding
+function triggerScaffold(word, chain){
+  return [
+    `# 1 \u2014 run ONCE in chat to create the trigger:`,
+    `/scoreboard objectives add ${word} trigger`,
+    ``,
+    `# 2 \u2014 REPEATING command block, Always Active:`,
+    `/scoreboard players enable @a ${word}`,
+    ``,
+    `# 3 \u2014 CHAIN block(s) off #2, Always Active:`,
+    ...chain,
+    ``,
+    `# 4 \u2014 CHAIN block, Always Active (reset so it can fire again):`,
+    `/scoreboard players set @a[scores={${word}=1..}] ${word} 0`,
+    ``,
+    `# done \u2014 players type:  /trigger ${word}`
+  ].join("\n");
+}
+
+/* ---------------------------------------------------------------- command registry */
+const GEN = {
+  display: {
+    label:"display", doc:"Spawn a block, item, or text as a display entity — set its size with Scale (1.19.4+).",
+    fields:[
+      {key:"sub",type:"select",label:"Type",options:[["block_display","block (resize a block!)"],["item_display","item"],["text_display","text"]]},
+      {key:"pos",type:"coords",label:"Position"},
+      {key:"block",type:"datalist",list:"block-list",label:"Block",default:"stone",showIf:v=>v.sub==="block_display"},
+      {key:"item",type:"datalist",list:"item-list",label:"Item",default:"diamond",showIf:v=>v.sub==="item_display"},
+      {key:"text",type:"text",label:"Text",placeholder:"Hello",showIf:v=>v.sub==="text_display"},
+      {key:"tcolor",type:"color",label:"Text color",showIf:v=>v.sub==="text_display"},
+      {key:"scale",type:"triple",label:"Scale (size)",hint:"x y z",default:[2,2,2],step:0.25},
+      {key:"trans",type:"triple",label:"Offset",hint:"x y z",default:[0,0,0],step:0.25},
+      {key:"billboard",type:"select",label:"Billboard",options:[["fixed","fixed"],["vertical","vertical"],["horizontal","horizontal"],["center","center"]]},
+      {key:"glow",type:"toggle",label:"Glowing"},
+    ],
+    build:v=>{
+      const transform = `transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[${v.trans.map(fl).join(",")}],scale:[${v.scale.map(fl).join(",")}]}`;
+      const parts = [transform, `billboard:"${v.billboard}"`];
+      if(v.glow) parts.push("Glowing:1b");
+      let data;
+      if(v.sub==="block_display") data = `block_state:{Name:"${mc(v.block||"stone")}"}`;
+      else if(v.sub==="item_display") data = `item:{id:"${mc(v.item||"diamond")}",count:1}`;
+      else data = `text:${textComp(v.text||"Text", v.tcolor)}`;
+      return `/summon ${mc(v.sub)} ${v.pos} {${data},${parts.join(",")}}`;
+    }
+  },
+
+  advancement: {
+    label:"/advancement", doc:"Grant/revoke advancements — or create a custom one and choose its name.",
+    fields:[
+      {key:"mode",type:"select",label:"Mode",options:[["use","grant / revoke an existing one"],["make","create a custom one (choose its name)"]]},
+      // grant / revoke an existing advancement
+      {key:"action",type:"select",label:"Action",options:["grant","revoke"],showIf:v=>v.mode==="use"},
+      {key:"target",type:"selector",label:"Target",showIf:v=>v.mode==="use"},
+      {key:"scope",type:"select",label:"Scope",options:[["everything","everything"],["only","only (one)"],["from","from"],["through","through"],["until","until"]],showIf:v=>v.mode==="use"},
+      {key:"adv",type:"datalist",list:"adv-list",label:"Advancement",placeholder:"minecraft:story/mine_diamond",showIf:v=>v.mode==="use"&&v.scope!=="everything"},
+      {key:"crit",type:"text",label:"Criterion",hint:"optional",placeholder:"(optional)",showIf:v=>v.mode==="use"&&v.scope==="only"},
+      // create a custom advancement
+      {key:"mns",type:"text",label:"Namespace",default:"my_pack",showIf:v=>v.mode==="make"},
+      {key:"mid",type:"text",label:"Advancement id",default:"my_advancement",showIf:v=>v.mode==="make"},
+      {key:"mtitle",type:"text",label:"Name (the title shown)",default:"My Advancement",showIf:v=>v.mode==="make"},
+      {key:"mdesc",type:"text",label:"Description",default:"You did it!",showIf:v=>v.mode==="make"},
+      {key:"micon",type:"datalist",list:"item-list",label:"Icon item",default:"diamond",showIf:v=>v.mode==="make"},
+      {key:"mframe",type:"select",label:"Frame",options:[["task","task (square)"],["goal","goal (rounded)"],["challenge","challenge (spiky)"]],showIf:v=>v.mode==="make"},
+      {key:"mtoast",type:"toggle",label:"Show toast popup",default:true,showIf:v=>v.mode==="make"},
+      {key:"mannounce",type:"toggle",label:"Announce in chat",default:true,showIf:v=>v.mode==="make"},
+      {key:"mhidden",type:"toggle",label:"Hidden until earned",showIf:v=>v.mode==="make"},
+    ],
+    build:v=>{
+      if(v.mode==="use"){
+        let s = `/advancement ${v.action} ${v.target} ${v.scope}`;
+        if(v.scope!=="everything"){
+          const a = v.adv ? (v.adv.includes(":")?v.adv:mc(v.adv)) : "minecraft:story/root";
+          s += " " + a;
+          if(v.scope==="only" && v.crit) s += " " + v.crit;
+        }
+        return s;
+      }
+      // make mode — datapack advancement JSON
+      const ns = (v.mns||"my_pack").toLowerCase().replace(/[^a-z0-9_]/g,"_") || "my_pack";
+      const id = (v.mid||"my_advancement").toLowerCase().replace(/[^a-z0-9_/]/g,"_") || "my_advancement";
+      const icon = (v.micon||"diamond").replace(/^minecraft:/,"");
+      const json = {
+        display:{
+          icon:{ id:"minecraft:"+icon },
+          title: v.mtitle || "My Advancement",
+          description: v.mdesc || "",
+          frame: v.mframe || "task",
+          show_toast: v.mtoast!==false,
+          announce_to_chat: v.mannounce!==false,
+          hidden: !!v.mhidden
+        },
+        criteria:{ earned:{ trigger:"minecraft:impossible" } }
+      };
+      return [
+        `# datapack file (1.21+):  data/${ns}/advancement/${id}.json`,
+        `#   pre-1.21 → folder "advancements", and icon {"item":"minecraft:${icon}"}`,
+        JSON.stringify(json, null, 2),
+        ``,
+        `# award it — your custom name pops up as a toast:`,
+        `/advancement grant @s only ${ns}:${id}`
+      ].join("\n");
+    }
+  },
+
+  gamerule: {
+    label:"/gamerule", doc:"Change a world rule.",
+    fields:[
+      {key:"rule",type:"select",label:"Rule",options:GAMERULES.map(r=>r[0])},
+      {key:"bool",type:"select",label:"Value",options:["true","false"],showIf:v=>RULE_TYPE[v.rule]!=="int"},
+      {key:"int",type:"number",label:"Value",default:3,min:0,showIf:v=>RULE_TYPE[v.rule]==="int"},
+    ],
+    build:v=>{
+      const value = RULE_TYPE[v.rule]==="int" ? (v.int===""?0:v.int) : v.bool;
+      return `/gamerule ${v.rule} ${value}`;
+    }
+  },
+
+  effect: {
+    label:"/effect", doc:"Apply or clear status effects.",
+    fields:[
+      {key:"action",type:"select",label:"Action",options:[["give","give"],["clear","clear"]]},
+      {key:"target",type:"selector",label:"Target",def:"@s"},
+      {key:"effect",type:"datalist",list:"effect-list",label:"Effect",default:"speed",hint:"clear: blank = all"},
+      {key:"infinite",type:"toggle",label:"Infinite duration",showIf:v=>v.action==="give"},
+      {key:"seconds",type:"number",label:"Seconds",default:30,min:0,showIf:v=>v.action==="give" && !v.infinite},
+      {key:"amp",type:"number",label:"Amplifier",hint:"0 = level I",default:0,min:0,max:255,showIf:v=>v.action==="give"},
+      {key:"hide",type:"toggle",label:"Hide particles",showIf:v=>v.action==="give"},
+    ],
+    build:v=>{
+      const eff = (v.effect||"").replace(/^minecraft:/,"");
+      if(v.action==="clear") return `/effect clear ${v.target}${eff?(" "+mc(eff)):""}`;
+      const dur = v.infinite ? "infinite" : (v.seconds===""?30:v.seconds);
+      let s = `/effect give ${v.target} ${mc(eff||"speed")} ${dur} ${v.amp===""?0:v.amp}`;
+      if(v.hide) s += " true";
+      return s;
+    }
+  },
+
+  time: {
+    label:"/time", doc:"Set or advance the world time.",
+    fields:[
+      {key:"action",type:"select",label:"Action",options:[["set","set"],["add","add"]]},
+      {key:"preset",type:"select",label:"Time",options:[["day","day"],["noon","noon"],["night","night"],["midnight","midnight"],["custom","custom ticks…"]],showIf:v=>v.action==="set"},
+      {key:"ticks",type:"number",label:"Ticks",default:1000,min:0,showIf:v=>v.action==="add"||(v.action==="set"&&v.preset==="custom")},
+    ],
+    build:v=> v.action==="add" ? `/time add ${v.ticks===""?0:v.ticks}` : `/time set ${v.preset==="custom"?(v.ticks===""?0:v.ticks):v.preset}`
+  },
+
+  weather: {
+    label:"/weather", doc:"Change the weather, optionally for a set duration.",
+    fields:[
+      {key:"type",type:"select",label:"Weather",options:[["clear","clear"],["rain","rain"],["thunder","thunder"]]},
+      {key:"dur",type:"number",label:"Duration",hint:"seconds, optional",min:0},
+    ],
+    build:v=>`/weather ${v.type}${v.dur!==""?(" "+v.dur):""}`
+  },
+
+  gamemode: {
+    label:"/gamemode", doc:"Change a player's game mode.",
+    fields:[
+      {key:"mode",type:"select",label:"Mode",options:["survival","creative","adventure","spectator"]},
+      {key:"target",type:"selector",label:"Target",def:"@s"},
+    ],
+    build:v=>`/gamemode ${v.mode} ${v.target}`
+  },
+
+  difficulty: {
+    label:"/difficulty", doc:"Set the world difficulty.",
+    fields:[{key:"level",type:"select",label:"Difficulty",options:["peaceful","easy","normal","hard"]}],
+    build:v=>`/difficulty ${v.level}`
+  },
+
+  xp: {
+    label:"/xp", doc:"Add, set, or query experience.",
+    fields:[
+      {key:"action",type:"select",label:"Action",options:[["add","add"],["set","set"],["query","query"]]},
+      {key:"target",type:"selector",label:"Target",def:"@s"},
+      {key:"amount",type:"number",label:"Amount",default:1,min:0,showIf:v=>v.action!=="query"},
+      {key:"unit",type:"select",label:"Unit",options:[["points","points"],["levels","levels"]]},
+    ],
+    build:v=> v.action==="query"
+      ? `/experience query ${v.target} ${v.unit}`
+      : `/experience ${v.action} ${v.target} ${v.amount===""?0:v.amount} ${v.unit}`
+  },
+
+  title: {
+    label:"/title", doc:"Show a title, subtitle, or action-bar message.",
+    fields:[
+      {key:"target",type:"selector",label:"Target",def:"@a"},
+      {key:"slot",type:"select",label:"Slot",options:[["title","title"],["subtitle","subtitle"],["actionbar","action bar"],["times","times"],["clear","clear"],["reset","reset"]]},
+      {key:"text",type:"text",label:"Text",placeholder:"Welcome!",showIf:v=>["title","subtitle","actionbar"].includes(v.slot)},
+      {key:"color",type:"color",label:"Color",showIf:v=>["title","subtitle","actionbar"].includes(v.slot)},
+      {key:"fadein",type:"number",label:"Fade in",hint:"ticks",default:10,min:0,showIf:v=>v.slot==="times"},
+      {key:"stay",type:"number",label:"Stay",hint:"ticks",default:70,min:0,showIf:v=>v.slot==="times"},
+      {key:"fadeout",type:"number",label:"Fade out",hint:"ticks",default:20,min:0,showIf:v=>v.slot==="times"},
+    ],
+    build:v=>{
+      if(v.slot==="clear"||v.slot==="reset") return `/title ${v.target} ${v.slot}`;
+      if(v.slot==="times") return `/title ${v.target} times ${v.fadein===""?0:v.fadein} ${v.stay===""?0:v.stay} ${v.fadeout===""?0:v.fadeout}`;
+      return `/title ${v.target} ${v.slot} ${jsonComp(v.text||"", v.color)}`;
+    }
+  },
+
+  tp: {
+    label:"/tp", doc:"Teleport a target to coordinates or another entity.",
+    fields:[
+      {key:"target",type:"selector",label:"Who to move",def:"@s"},
+      {key:"dest",type:"select",label:"Destination",options:[["coords","coordinates"],["entity","another entity"]]},
+      {key:"pos",type:"coords",label:"To position",showIf:v=>v.dest==="coords"},
+      {key:"to",type:"selector",label:"To entity",def:"@p",showIf:v=>v.dest==="entity"},
+    ],
+    build:v=> v.dest==="entity" ? `/tp ${v.target} ${v.to}` : `/tp ${v.target} ${v.pos}`
+  },
+
+  setblock: {
+    label:"/setblock", doc:"Place a single block at a position.",
+    fields:[
+      {key:"pos",type:"coords",label:"Position"},
+      {key:"block",type:"datalist",list:"block-list",label:"Block",default:"stone"},
+      {key:"mode",type:"select",label:"Mode",options:["replace","destroy","keep"]},
+    ],
+    build:v=>`/setblock ${v.pos} ${mc(v.block||"stone")}${v.mode!=="replace"?(" "+v.mode):""}`
+  },
+
+  fill: {
+    label:"/fill", doc:"Fill the region between two corners — also a way to make big shapes.",
+    fields:[
+      {key:"from",type:"coords",label:"From corner"},
+      {key:"to",type:"coords",label:"To corner"},
+      {key:"block",type:"datalist",list:"block-list",label:"Block",default:"stone"},
+      {key:"mode",type:"select",label:"Mode",options:["replace","destroy","hollow","keep","outline"]},
+    ],
+    build:v=>`/fill ${v.from} ${v.to} ${mc(v.block||"stone")}${v.mode!=="replace"?(" "+v.mode):""}`
+  },
+
+  enchant: {
+    label:"/enchant", doc:"Enchant the item a target is currently holding.",
+    fields:[
+      {key:"target",type:"selector",label:"Target",def:"@s"},
+      {key:"ench",type:"datalist",list:"ench-list",label:"Enchantment",default:"sharpness"},
+      {key:"lvl",type:"number",label:"Level",default:1,min:1,max:255},
+    ],
+    build:v=>`/enchant ${v.target} ${mc(v.ench||"sharpness")} ${v.lvl===""?1:v.lvl}`
+  },
+
+  clear: {
+    label:"/clear", doc:"Remove items from a player's inventory.",
+    fields:[
+      {key:"target",type:"selector",label:"Target",def:"@s"},
+      {key:"item",type:"datalist",list:"item-list",label:"Item",hint:"blank = everything",placeholder:"(all items)"},
+      {key:"max",type:"number",label:"Max count",hint:"optional",min:0},
+    ],
+    build:v=>{ const it=(v.item||"").replace(/^minecraft:/,""); let s=`/clear ${v.target}`; if(it){ s+=" "+mc(it); if(v.max!=="") s+=" "+v.max; } return s; }
+  },
+
+  kill: {
+    label:"/kill", doc:"Remove entities (mobs, items, or players).",
+    fields:[{key:"target",type:"selector",label:"Target",def:"@e"}],
+    build:v=>`/kill ${v.target}`
+  },
+
+  say: {
+    label:"/say", doc:"Broadcast a message to chat.",
+    fields:[{key:"msg",type:"text",label:"Message",default:"Hello!"}],
+    build:v=>`/say ${v.msg||"Hello!"}`
+  },
+
+  custom: {
+    label:"custom command", doc:"Type any command yourself.",
+    fields:[{key:"cmd",type:"text",label:"Command",hint:"no leading slash",placeholder:"effect give @a glowing 10 1"}],
+    build:v=>"/" + ((v.cmd||"say ...").replace(/^\//,""))
+  },
+
+  execute: {
+    label:"if → then", doc:"Run an action only when a condition is true — Minecraft's native \u201Cif, then\u201D. Can also fire from a chat word.",
+    fields:[
+      {key:"cond",type:"select",label:"When",options:[["if","IF this is true"],["unless","UNLESS this is true"]]},
+      ...COND_FIELDS,
+      {key:"then",type:"action",label:"then",hint:"pick what happens — no typing needed"},
+      ...CHAT_FIELDS,
+    ],
+    build:v=>{
+      const c = condStr(v);
+      if(v.chat==="yes"){
+        const w = cword(v);
+        return triggerScaffold(w, [
+          `/execute as @a[scores={${w}=1..}] at @s ${v.cond} ${c} run ${v.then}`
+        ]);
+      }
+      return `/execute ${v.cond} ${c} run ${v.then}`;
+    }
+  },
+
+  ifelse: {
+    label:"if / then / else", doc:"Do one thing if true, another if false. Vanilla has no else, so this makes two /execute lines. Can also fire from a chat word.",
+    fields:[
+      ...COND_FIELDS,
+      {key:"then",type:"action",label:"THEN (condition true)"},
+      {key:"els", type:"action",label:"ELSE (condition false)"},
+      ...CHAT_FIELDS,
+    ],
+    build:v=>{
+      const c = condStr(v);
+      if(v.chat==="yes"){
+        const w = cword(v);
+        return triggerScaffold(w, [
+          `/execute as @a[scores={${w}=1..}] at @s if ${c} run ${v.then}`,
+          `/execute as @a[scores={${w}=1..}] at @s unless ${c} run ${v.els}`
+        ]);
+      }
+      return [
+        `# THEN — runs when the condition is TRUE:`,
+        `/execute if ${c} run ${v.then}`,
+        ``,
+        `# ELSE — runs when the condition is FALSE:`,
+        `/execute unless ${c} run ${v.els}`
+      ].join("\n");
+    }
+  },
+
+  whileloop: {
+    label:"while", doc:"Repeat an action while a condition holds. Vanilla has no while loop — these are safe ways to fake one. Can also be started by a chat word.",
+    fields:[
+      {key:"style",type:"select",label:"Loop style",options:[["tick","each tick — repeating command block (safe)"],["fn","within one tick — datapack function (advanced)"]],showIf:v=>v.chat!=="yes"},
+      ...COND_FIELDS,
+      {key:"body",type:"action",label:"keep doing"},
+      {key:"fnname",type:"text",label:"Function id",default:"my_pack:loop",hint:"namespace:path",showIf:v=>v.style==="fn"&&v.chat!=="yes"},
+      ...CHAT_FIELDS,
+    ],
+    build:v=>{
+      const c = condStr(v), body = v.body;
+      if(v.chat==="yes"){
+        const w = cword(v), run = `${w}_run`;
+        return [
+          `# SETUP — run once in chat:`,
+          `/scoreboard objectives add ${w} trigger`,
+          `/scoreboard objectives add ${run} dummy`,
+          ``,
+          `# A — REPEATING block, Always Active (let players use the trigger):`,
+          `/scoreboard players enable @a ${w}`,
+          ``,
+          `# B — CHAIN off A: when someone types /trigger ${w}, start their loop:`,
+          `/execute as @a[scores={${w}=1..}] run scoreboard players set @s ${run} 1`,
+          `/scoreboard players set @a[scores={${w}=1..}] ${w} 0`,
+          ``,
+          `# C — CHAIN: while running AND condition true, do the action:`,
+          `/execute as @a[scores={${run}=1..}] at @s if ${c} run ${body}`,
+          ``,
+          `# D — CHAIN: stop the loop once the condition is false:`,
+          `/execute as @a[scores={${run}=1..}] at @s unless ${c} run scoreboard players set @s ${run} 0`,
+          ``,
+          `# players start it with:  /trigger ${w}`
+        ].join("\n");
+      }
+      if(v.style==="fn"){
+        const fn = (v.fnname||"my_pack:loop").trim();
+        return [
+          `# datapack function file:  data/${(fn.split(":")[0]||"my_pack")}/function/${(fn.split(":")[1]||"loop")}.mcfunction`,
+          `execute if ${c} run ${body}`,
+          `execute if ${c} run function ${fn}`,
+          ``,
+          `# \u26A0 the condition MUST eventually become false, or this hits`,
+          `#    maxCommandChainLength and stops (can also lag the tick).`,
+          `# start it once with:  /function ${fn}`
+        ].join("\n");
+      }
+      return [
+        `# REPEATING command block, set to Always Active:`,
+        `/execute if ${c} run ${body}`,
+        ``,
+        `# runs the action every tick while the condition is true,`,
+        `# and stops automatically once it becomes false.`
+      ].join("\n");
+    }
+  },
+
+  trigger: {
+    label:"chat trigger", doc:"Type /trigger <word> in chat to fire an action. (Vanilla can't read plain chat, so players use /trigger — the closest thing.)",
+    fields:[
+      {key:"word",type:"text",label:"Trigger word",hint:"players type /trigger this",default:"ready"},
+      {key:"who",type:"selector",label:"Who can use it",def:"@a"},
+      {key:"then",type:"action",label:"Then",hint:"pick what happens — no typing needed"},
+    ],
+    build:v=>{
+      const word = (v.word||"ready").replace(/[^A-Za-z0-9_]/g,"") || "ready";
+      const who  = v.who || "@a";
+      const run  = v.then || 'title @a title {"text":"Start!"}';
+      return [
+        `# 1 \u2014 run ONCE in chat to create the trigger:`,
+        `/scoreboard objectives add ${word} trigger`,
+        ``,
+        `# 2 \u2014 REPEATING command block, set to Always Active:`,
+        `/scoreboard players enable ${who} ${word}`,
+        ``,
+        `# 3 \u2014 CHAIN block off #2, Always Active (the "then"):`,
+        `/execute as ${who}[scores={${word}=1..}] at @s run ${run}`,
+        ``,
+        `# 4 \u2014 CHAIN block off #3, Always Active (reset so it repeats):`,
+        `/scoreboard players set ${who}[scores={${word}=1..}] ${word} 0`,
+        ``,
+        `# done \u2014 now anyone can type:  /trigger ${word}`
+      ].join("\n");
+    }
+  },
+
+  variable: {
+    label:"variable / counter",
+    doc:"Creates a 'variable' — a number the game tracks for every player and changes on its own when something happens: each time they die, jump (press space), get a kill, take damage, walk, and more. Use it as a score on screen, a counter, or as the condition inside your if/then and while commands (scores={name=...}).",
+    fields:[
+      {key:"name",type:"text",label:"Variable name",default:"points",hint:"letters/numbers, no spaces"},
+      {key:"trig",type:"select",label:"It changes when a player…",options:[
+        ["dummy","nothing (only commands change it)"],
+        ["trigger","types /trigger <name>"],
+        ["deathCount","dies"],
+        ["minecraft.custom:minecraft.jump","jumps (presses space)"],
+        ["totalKillCount","kills any mob"],
+        ["playerKillCount","kills another player"],
+        ["minecraft.custom:minecraft.damage_dealt","deals damage"],
+        ["minecraft.custom:minecraft.damage_taken","takes damage"],
+        ["minecraft.custom:minecraft.walk_one_cm","walks (100 = 1 block)"],
+        ["minecraft.custom:minecraft.sneak_time","sneaks (counts ticks)"],
+        ["minecraft.custom:minecraft.play_time","stays online (counts ticks)"],
+      ]},
+      {key:"show",type:"toggle",label:"Show it on the sidebar",default:true},
+      {key:"start",type:"number",label:"Starting value",default:0,showIf:v=>v.trig==="dummy"||v.trig==="trigger"},
+    ],
+    build:v=>{
+      const name=(v.name||"points").replace(/[^A-Za-z0-9_.]/g,"")||"points";
+      const crit=v.trig||"dummy";
+      const how = crit==="dummy" ? "This one changes ONLY when you change it with a command."
+                : crit==="trigger" ? "Players raise it themselves by typing /trigger "+name+"."
+                : "It goes up automatically whenever a player does that action.";
+      const out=[
+        ...mgTop("VARIABLE / COUNTER", ["A number the game keeps for each player.", how]),
+        `# ▶ RUN ONCE (paste in chat) to create the variable:`,
+        `/scoreboard objectives add ${name} ${crit}`,
+      ];
+      if(v.show) out.push(`/scoreboard objectives setdisplay sidebar ${name}`);
+      if(crit==="dummy"||crit==="trigger") out.push(`/scoreboard players set @a ${name} ${v.start===""?0:v.start}`);
+      if(crit==="trigger") out.push(``, `# ▶ REPEATING command block ("Always Active") so players may use it every tick:`, `/scoreboard players enable @a ${name}`);
+      out.push(
+        ``,
+        `# ── HOW TO USE IT ──`,
+        `# change it yourself:   /scoreboard players add @s ${name} 1`,
+        `# read one player:      /scoreboard players get @s ${name}`,
+        `# use it as a condition: @a[scores={${name}=10..}]   (means "10 or more")`
+      );
+      return out.join("\n");
+    }
+  },
+
+  /* ===================== MINIGAMES ===================== */
+  mg_arena: {
+    label:"Arena / Stadium",
+    doc:"A general-purpose builder (not a game). Point it at a spot and it constructs a square stadium — solid floor, walls all around, open top — of any size and blocks. Handy if you want a blank venue; note that each individual minigame already builds its own arena made just for that game.",
+    fields:[
+      {key:"center",type:"coords",label:"Center / floor level"},
+      {key:"radius",type:"number",label:"Half-width (radius)",default:20,min:3},
+      {key:"height",type:"number",label:"Wall height",default:8,min:2},
+      {key:"floor",type:"datalist",list:"block-list",label:"Floor block",default:"smooth_stone"},
+      {key:"wall",type:"datalist",list:"block-list",label:"Wall block",default:"white_concrete"},
+      {key:"roof",type:"toggle",label:"Closed roof (off = open-air)"},
+    ],
+    pic:()=> PIC.base("#5b6068","#cfd4da") + PIC.cap("plain stadium — floor + walls"),
+    build:v=>{
+      const r=Number(v.radius)||20, h=Number(v.height)||8;
+      const floor=(v.floor||"smooth_stone").replace(/^minecraft:/,""), wall=(v.wall||"white_concrete").replace(/^minecraft:/,"");
+      const out=[
+        ...mgTop("ARENA / STADIUM BUILDER",["A builder, not a game — drops a ready-to-use stadium wherever you run it."]),
+        `# ▶ RUN IN ORDER (chat, or a command block pressed once each):`,
+        `/fill ${box(v.center,r,0,h)} minecraft:${wall} hollow`,
+      ];
+      if(!v.roof) out.push(`/fill ${box(v.center,r,h,h)} minecraft:air`);
+      out.push(`/fill ${box(v.center,r,0,0)} minecraft:${floor}`,
+        ``, `# huge arenas can pass the /fill limit (32768 blocks) — shrink if it errors.`);
+      return out.join("\n");
+    }
+  },
+
+  mg_spleef: {
+    label:"Spleef",
+    doc:"A snowy platform floats over a pool of lava inside a walled ring. Everyone spawns with a shovel — dig the floor out from under the others and watch them drop! Keep moving so nobody does it to you, and don't get stranded on a shrinking island of blocks. Last player standing wins.",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (center / floor level)"},
+      {key:"radius",type:"number",label:"Arena radius",default:15,min:2},
+    ],
+    pic:()=> PIC.base("#e8eef4","#8b97a3")
+      + PIC.r(34,30,18,18,"#e2603b")+PIC.r(120,70,16,16,"#e2603b")+PIC.r(70,92,14,14,"#e2603b")
+      + PIC.p(60,55)+PIC.p(150,48)+PIC.p(95,38)
+      + PIC.cap("snow floor (white) over lava holes (orange)"),
+    build:v=>{
+      const r=Number(v.radius)||12;
+      return [
+        ...mgTop("SPLEEF",[
+          "Everyone gets a shovel and stands on a snow floor above a lava pit.",
+          "Dig the blocks out from under each other — fall in the lava and you're out.",
+          "Stay nimble, don't get cornered. Last player standing wins."
+        ]),
+        `# ▶ STEP 1 — build the Spleef arena (run once): wall ring, snow floor, lava pit below.`,
+        ...arenaWalls(v.center, r, 6, "snow_block", "stone_bricks"),
+        `/fill ${box(v.center,r,-3,-1)} minecraft:air`,
+        `/fill ${box(v.center,r,-4,-4)} minecraft:lava`,
+        ``,
+        `# ▶ STEP 2 — start it (run once): arm players and set survival mode.`,
+        `/give @a minecraft:diamond_shovel[enchantments={"minecraft:efficiency":5}]`,
+        `/gamemode survival @a`,
+        ``,
+        `# ▶ STEP 3 — REPEATING command block, "Always Active". (Anyone who hits the lava becomes a spectator.)`,
+        `/execute as @a[gamemode=survival] at @s if block ~ ~ ~ minecraft:lava run gamemode spectator @s`,
+        `# ▶ STEP 4 — CHAIN block behind it, "Always Active". (Crowns the last one left.)`,
+        `/execute as @a[gamemode=survival,limit=1] if entity @a[gamemode=survival] unless entity @a[gamemode=survival,limit=2] run title @a title {"text":"Winner!","color":"gold"}`
+      ].join("\n");
+    }
+  },
+
+  mg_koth: {
+    label:"King of the Hill",
+    doc:"A walled arena with a raised gold platform — the hill — right in the middle. The longer you stand on the hill, the more points you score, but only one player can really hold it, so expect to be shoved and chased off constantly. First to the points goal is crowned King.",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (arena & hill center)"},
+      {key:"radius",type:"number",label:"Arena radius",default:18,min:4},
+      {key:"goal",type:"number",label:"Points to win",default:200,min:1},
+    ],
+    pic:()=> PIC.base("#6f7a66","#cdd6c3")
+      + PIC.c(100,66,30,"#caa53a")+PIC.c(100,66,20,"#e0c24e")+PIC.star(100,66,"#fff7cf")
+      + PIC.p(100,52)+PIC.p(132,80)+PIC.p(72,84)
+      + PIC.cap("hold the gold hill in the centre"),
+    build:v=>{
+      const r=Number(v.radius)||14, goal=v.goal||200, hr=2;
+      return [
+        ...mgTop("KING OF THE HILL",[
+          "Stand on the gold hill in the centre to earn a point every tick.",
+          "Push and chase rivals off so you keep scoring.",
+          "First player to "+goal+" points wins the crown."
+        ]),
+        `# ▶ STEP 1 — build the arena + the raised hill (run once):`,
+        ...arenaWalls(v.center, r, 6, "smooth_stone", "polished_andesite"),
+        `/fill ${box(v.center,hr,1,2)} minecraft:gold_block`,
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): set up the scoreboard.`,
+        `/scoreboard objectives add koth dummy`,
+        `/scoreboard objectives setdisplay sidebar koth`,
+        `/scoreboard players set @a koth 0`,
+        ``,
+        `# ▶ STEP 3 — REPEATING command block, "Always Active". (A point per tick to whoever's on the hill.)`,
+        `/execute positioned ${v.center} as @a[distance=..${r<6?r:4},gamemode=!spectator] run scoreboard players add @s koth 1`,
+        `# ▶ STEP 4 — CHAIN block behind it, "Always Active". (Announces the winner at ${goal}.)`,
+        `/execute as @a[scores={koth=${goal}..}] run tellraw @a [{"selector":"@s","color":"gold"},{"text":" is the King of the Hill!"}]`
+      ].join("\n");
+    }
+  },
+
+  mg_mobarena: {
+    label:"Mob Arena",
+    doc:"A sealed, high-walled arena that traps you in with wave after wave of monsters. Hold your ground, swing for your life and rack up kills. Every monster slain adds to your score — survive and out-kill everyone to win.",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (arena & spawn center)"},
+      {key:"radius",type:"number",label:"Arena radius",default:15,min:4},
+      {key:"mob",type:"datalist",list:"entity-list",label:"Mob",default:"zombie"},
+      {key:"goal",type:"number",label:"Kills to win",default:25,min:1},
+    ],
+    pic:()=> PIC.base("#54585e","#2f3338")
+      + PIC.c(60,44,5,"#5b8a3a")+PIC.c(140,52,5,"#5b8a3a")+PIC.c(96,90,5,"#5b8a3a")+PIC.c(150,96,5,"#5b8a3a")+PIC.c(48,96,5,"#5b8a3a")
+      + PIC.p(100,64,"#dcdcff")
+      + PIC.cap("sealed box, mobs (green) close in on you"),
+    build:v=>{
+      const r=Number(v.radius)||12, mob=(v.mob||"zombie").replace(/^minecraft:/,""), goal=v.goal||25;
+      return [
+        ...mgTop("MOB ARENA",[
+          "You're sealed in a walled arena while waves of monsters spawn in.",
+          "Every mob you kill is a point. First to "+goal+" kills wins."
+        ]),
+        `# ▶ STEP 1 — build the sealed arena (run once):`,
+        ...arenaWalls(v.center, r, 9, "cobblestone", "deepslate_bricks"),
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): track kills on the sidebar.`,
+        `/scoreboard objectives add kills totalKillCount`,
+        `/scoreboard objectives setdisplay sidebar kills`,
+        ``,
+        `# ▶ STEP 3 — spawn a wave: put this in a command block and press it once per monster.`,
+        `/execute positioned ${v.center} run summon minecraft:${mob} ~ ~1 ~ {PersistenceRequired:1b}`,
+        ``,
+        `# ▶ STEP 4 — REPEATING command block, "Always Active". (Declares the winner at ${goal} kills.)`,
+        `/execute as @a[scores={kills=${goal}..}] run tellraw @a [{"selector":"@s","color":"green"},{"text":" cleared the arena!"}]`
+      ].join("\n");
+    }
+  },
+
+  mg_deathmatch: {
+    label:"Deathmatch",
+    doc:"A walled arena dotted with stone pillars for cover. Everyone gets identical gear, then it's every player for themselves — duck behind cover, ambush and out-fight the rest. Each kill is a point; first to the goal is champion.",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (arena center)"},
+      {key:"radius",type:"number",label:"Arena radius",default:18,min:5},
+      {key:"weapon",type:"datalist",list:"item-list",label:"Kit weapon",default:"iron_sword"},
+      {key:"goal",type:"number",label:"Kills to win",default:10,min:1},
+    ],
+    pic:()=> PIC.base("#6b6f76","#cfd4da")
+      + PIC.pillar(62,42)+PIC.pillar(138,42)+PIC.pillar(62,90)+PIC.pillar(138,90)
+      + PIC.p(40,66,"#e06b6b")+PIC.p(160,66,"#6b9be0")+PIC.p(100,30,"#e0d36b")+PIC.p(100,104,"#6be08a")
+      + PIC.cap("free-for-all with cover pillars"),
+    build:v=>{
+      const r=Number(v.radius)||14, wep=(v.weapon||"iron_sword").replace(/^minecraft:/,""), goal=v.goal||10;
+      const off=Math.max(2,Math.floor(r/2));
+      return [
+        ...mgTop("DEATHMATCH",[
+          "Free-for-all PvP in a walled arena with cover pillars.",
+          "Same kit for everyone; each kill is a point. First to "+goal+" wins."
+        ]),
+        `# ▶ STEP 1 — build the arena + cover pillars (run once):`,
+        ...arenaWalls(v.center, r, 7, "smooth_stone", "stone_bricks"),
+        pillar(v.center, off, off, 3, "mossy_cobblestone"),
+        pillar(v.center, -off, off, 3, "mossy_cobblestone"),
+        pillar(v.center, off, -off, 3, "mossy_cobblestone"),
+        pillar(v.center, -off, -off, 3, "mossy_cobblestone"),
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): track kills and hand out the kit.`,
+        `/scoreboard objectives add kills playerKillCount`,
+        `/scoreboard objectives setdisplay sidebar kills`,
+        `/gamemode survival @a`,
+        `/give @a minecraft:${wep}`,
+        `/effect give @a minecraft:regeneration 5 1`,
+        ``,
+        `# ▶ STEP 3 — REPEATING command block, "Always Active". (Crowns the first to ${goal} kills.)`,
+        `/execute as @a[scores={kills=${goal}..}] run tellraw @a [{"selector":"@s","color":"red"},{"text":" wins the deathmatch!"}]`
+      ].join("\n");
+    }
+  },
+
+  mg_sumo: {
+    label:"Sumo",
+    doc:"A small platform suspended over lava — no walls, nowhere to hide. Each player has only a knockback stick. Time your swings to send rivals flying off the edge while keeping your own footing. One slip into the lava and you're out; last one on the platform wins.",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (platform top level)"},
+      {key:"radius",type:"number",label:"Platform radius",default:7,min:1},
+      {key:"floor",type:"datalist",list:"block-list",label:"Platform block",default:"smooth_quartz"},
+    ],
+    pic:()=> PIC.r(0,0,200,152,"#e2603b") + PIC.r(0,0,200,152,"none")
+      + `<rect x="60" y="34" width="80" height="80" rx="4" fill="#eef0f2" stroke="#c2c6cc" stroke-width="3"/>`
+      + PIC.p(85,60)+PIC.p(116,86)
+      + PIC.cap("tiny platform (white) over lava (orange)"),
+    build:v=>{
+      const r=Number(v.radius)||5, floor=(v.floor||"smooth_quartz").replace(/^minecraft:/,"");
+      return [
+        ...mgTop("SUMO",[
+          "Fight on a small platform over lava with only a knockback stick.",
+          "Whack opponents off the edge; fall in the lava and you're out.",
+          "Last one standing wins."
+        ]),
+        `# ▶ STEP 1 — build the platform over a lava pit (run once):`,
+        `/fill ${box(v.center,r,0,0)} minecraft:${floor}`,
+        `/fill ${box(v.center,r+1,-5,-5)} minecraft:lava`,
+        ``,
+        `# ▶ STEP 2 — start it (run once): give the knockback sticks.`,
+        `/give @a minecraft:stick[enchantments={"minecraft:knockback":2}]`,
+        `/gamemode survival @a`,
+        ``,
+        `# ▶ STEP 3 — REPEATING command block, "Always Active". (Anyone in the lava becomes a spectator.)`,
+        `/execute as @a[gamemode=survival] at @s if block ~ ~ ~ minecraft:lava run gamemode spectator @s`
+      ].join("\n");
+    }
+  },
+
+  mg_tnttag: {
+    label:"TNT Tag",
+    doc:"A walled arena keeps everyone close for a game of hot potato. One random player is 'it' and glows red — and the moment they touch anyone, 'it' passes to that player (handled by one repeating command). A timer ticks down, and whoever is still 'it' when it hits zero is blown sky-high. Don't be holding the bomb at the end!",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (arena center)"},
+      {key:"radius",type:"number",label:"Arena radius",default:13,min:3},
+      {key:"seconds",type:"number",label:"Round length (sec)",default:30,min:5},
+    ],
+    pic:()=> PIC.base("#3a3035","#6a5560")
+      + PIC.p(70,60,"#e23b3b")+`<circle cx="70" cy="60" r="8" fill="none" stroke="#ff5a5a" stroke-width="2"/>`
+      + PIC.p(95,70,"#ddd")+PIC.p(130,52,"#ddd")+PIC.p(110,95,"#ddd")
+      + PIC.cap("'it' glows red — touch to pass the bomb"),
+    build:v=>{
+      const r=Number(v.radius)||10, s=v.seconds||30;
+      return [
+        ...mgTop("TNT TAG",[
+          "One random player is 'it' and glows red, trapped in the arena with everyone.",
+          "Touch someone and 'it' jumps to THEM (one command does this automatically).",
+          "When the "+s+"-second timer ends, whoever is 'it' explodes."
+        ]),
+        `# ▶ STEP 1 — build the walled arena (run once):`,
+        ...arenaWalls(v.center, r, 6, "polished_blackstone", "polished_blackstone_bricks"),
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): start a round and pick a random 'it'.`,
+        `/tag @a remove it`,
+        `/tag @r add it`,
+        `/title @a[tag=it] title {"text":"You're IT!","color":"red"}`,
+        ``,
+        `# ▶ STEP 3 — keep 'it' glowing: REPEATING command block, "Always Active".`,
+        `/effect give @a[tag=it] minecraft:glowing 2 0 true`,
+        ``,
+        `# ▶ STEP 4 — THE TAG (one command): when 'it' touches someone, mark them as the next 'it'.`,
+        `# REPEATING command block, "Always Active":`,
+        `/execute as @a[tag=it] at @s run tag @a[tag=!it,distance=0.05..1.6,limit=1,sort=nearest] add nextit`,
+        `# ▶ STEP 5 — three CHAIN blocks behind it, all "Always Active" (hand 'it' over):`,
+        `/execute if entity @a[tag=nextit] run tag @a[tag=it] remove it`,
+        `/tag @a[tag=nextit] add it`,
+        `/tag @a[tag=nextit] remove nextit`,
+        ``,
+        `# ▶ STEP 6 — when the ${s}s timer ends, press a command block with this to blow up 'it':`,
+        `/execute as @a[tag=it] at @s run summon minecraft:tnt ~ ~ ~ {fuse:20}`
+      ].join("\n");
+    }
+  },
+
+  mg_tag: {
+    label:"Tag",
+    doc:"The playground classic in a walled arena with a few pillars to dodge around. One player is 'it' and glows. The instant 'it' touches another player, 'it' passes to them — all handled by a single repeating command, so the chase never stops. Don't be 'it' when the round ends.",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (arena center)"},
+      {key:"radius",type:"number",label:"Arena radius",default:16,min:4},
+    ],
+    pic:()=> PIC.base("#5a8a4a","#caa05a")
+      + PIC.tree(60,46)+PIC.tree(140,50)+PIC.tree(96,96)
+      + PIC.p(100,40,"#e23b3b")+`<circle cx="100" cy="40" r="8" fill="none" stroke="#ff7a7a" stroke-width="2"/>`
+      + PIC.p(72,74,"#fff")+PIC.p(132,80,"#fff")
+      + PIC.cap("'it' (red) chases — touch to pass it on"),
+    build:v=>{
+      const r=Number(v.radius)||12, off=Math.max(2,Math.floor(r/2));
+      return [
+        ...mgTop("TAG",[
+          "One player is 'it' and glows. They chase everyone else.",
+          "Touch another player and 'it' passes to THEM (one command does this).",
+          "Don't be 'it' when the round ends."
+        ]),
+        `# ▶ STEP 1 — build the arena with a few dodge pillars (run once):`,
+        ...arenaWalls(v.center, r, 6, "grass_block", "oak_planks"),
+        pillar(v.center, off, 0, 3, "oak_log"),
+        pillar(v.center, -off, 0, 3, "oak_log"),
+        pillar(v.center, 0, off, 3, "oak_log"),
+        pillar(v.center, 0, -off, 3, "oak_log"),
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): pick a random 'it'.`,
+        `/tag @a remove it`,
+        `/tag @r add it`,
+        ``,
+        `# ▶ STEP 3 — keep 'it' glowing: REPEATING command block, "Always Active".`,
+        `/effect give @a[tag=it] minecraft:glowing 2 0 true`,
+        ``,
+        `# ▶ STEP 4 — THE TAG (one command): when 'it' touches the nearest player, mark them next.`,
+        `# REPEATING command block, "Always Active":`,
+        `/execute as @a[tag=it] at @s run tag @a[tag=!it,distance=0.05..1.6,limit=1,sort=nearest] add nextit`,
+        `# ▶ STEP 5 — three CHAIN blocks behind it, all "Always Active" (pass 'it' over):`,
+        `/execute if entity @a[tag=nextit] run tag @a[tag=it] remove it`,
+        `/tag @a[tag=nextit] add it`,
+        `/tag @a[tag=nextit] remove nextit`
+      ].join("\n");
+    }
+  },
+
+  mg_hideseek: {
+    label:"Hide & Seek",
+    doc:"A proper little hide-and-seek village — houses to duck inside, trees to hide behind, and scattered walls to break line of sight. Players split into Hiders and Seekers; Hiders get a head start to vanish while Seekers are frozen and blind. Then the Seekers are loosed, and any Hider they touch instantly joins the Seekers (one command). Hiders win if even one of them is still hidden when time runs out.",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (village center)"},
+      {key:"radius",type:"number",label:"Village radius",default:22,min:7},
+      {key:"head",type:"number",label:"Head start (sec)",default:30,min:5},
+    ],
+    pic:()=> PIC.base("#6f8a55","#9a8a5a")
+      + PIC.house(46,40)+PIC.house(150,46)+PIC.house(70,98)+PIC.house(148,100)
+      + PIC.tree(100,34)+PIC.tree(36,86)+PIC.tree(112,72)
+      + PIC.wall(86,52,4,40)+PIC.wall(118,96,42,4)
+      + PIC.p(100,60,"#7ad0ff")+PIC.p(58,66,"#7ad0ff")
+      + PIC.cap("houses, trees & walls to hide among"),
+    build:v=>{
+      const r=Number(v.radius)||18, s=v.head||30;
+      // village pieces: a few hollow houses + trees, placed at offsets from center
+      const houses=[[ -8,-8 ],[ 9,-7 ],[ -9,7 ],[ 8,9 ]];
+      const trees=[[0,-11],[-12,2],[12,-2],[-4,12],[11,11]];
+      const cmds=[];
+      houses.forEach(([dx,dz],i)=>{
+        // hollow 5x5 house, 4 high, with a doorway and a roof
+        const c=`${axPM((v.center||"~ ~ ~").split(/\s+/)[0]||"~",dx)} ${(v.center||"~ ~ ~").split(/\s+/)[1]||"~"} ${axPM((v.center||"~ ~ ~").split(/\s+/)[2]||"~",dz)}`;
+        cmds.push(`/fill ${box(c,2,1,4)} minecraft:oak_planks hollow   # house ${i+1} walls`);
+        cmds.push(`/fill ${box(c,2,4,4)} minecraft:oak_slab            # house ${i+1} roof`);
+        cmds.push(`/setblock ${axPM(c.split(" ")[0],0)} ${axPM(c.split(" ")[1],1)} ${axPM(c.split(" ")[2],-2)} minecraft:air   # doorway`);
+        cmds.push(`/setblock ${axPM(c.split(" ")[0],0)} ${axPM(c.split(" ")[1],2)} ${axPM(c.split(" ")[2],-2)} minecraft:air`);
+      });
+      trees.forEach(([dx,dz],i)=>{
+        cmds.push(`/setblock ${axPM((v.center||"~ ~ ~").split(/\s+/)[0]||"~",dx)} ~1 ${axPM((v.center||"~ ~ ~").split(/\s+/)[2]||"~",dz)} minecraft:oak_log   # tree ${i+1} (stack a few logs + leaves on top)`);
+      });
+      return [
+        ...mgTop("HIDE & SEEK (village)",[
+          "A village of houses, trees and walls to hide in.",
+          "Hiders get a "+s+"s head start (invisible); Seekers are frozen and blind until then.",
+          "A Seeker who touches a Hider turns them into a Seeker. Hiders win if any survive to the end."
+        ]),
+        `# ▶ STEP 1 — build the hide-and-seek village (run once):`,
+        ...arenaWalls(v.center, r, 7, "grass_block", "cobblestone"),
+        ...cmds,
+        `#   (trees are just a starter log — pop a couple more logs + a ball of leaves on each to taste.)`,
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): make the teams (everyone starts hiding).`,
+        `/team add hiders`,
+        `/team add seekers`,
+        `/team modify hiders color green`,
+        `/team modify seekers color red`,
+        `/team join hiders @a`,
+        `/gamemode adventure @a`,
+        `#   pick your seeker(s) by name, e.g.:  /team join seekers Steve`,
+        ``,
+        `# ▶ STEP 3 — RUN ONCE to begin (hiders vanish; seekers held ${s}s).`,
+        `/effect give @a[team=hiders] minecraft:invisibility ${s} 1 true`,
+        `/effect give @a[team=seekers] minecraft:blindness ${s} 5 true`,
+        `/effect give @a[team=seekers] minecraft:slowness ${s} 250 true`,
+        ``,
+        `# ▶ STEP 4 — THE TAG (one command): a Seeker who touches a Hider converts them.`,
+        `# REPEATING command block, "Always Active":`,
+        `/execute as @a[team=seekers] at @s run tag @a[team=hiders,distance=..1.8] add found`,
+        `# ▶ STEP 5 — three CHAIN blocks behind it, all "Always Active":`,
+        `/execute as @a[tag=found] run tellraw @a [{"text":"🔍 ","color":"yellow"},{"selector":"@s","color":"yellow"},{"text":" was found and is now seeking!","color":"yellow"}]`,
+        `/team join seekers @a[tag=found]`,
+        `/tag @a[tag=found] remove found`
+      ].join("\n");
+    }
+  },
+
+  mg_infection: {
+    label:"Infection",
+    doc:"A sealed arena, one RANDOM Zombie, and a crowd of unarmed Humans. The Zombie is fast — and the moment it touches a Human, that Human is infected and joins the Zombies (one command handles the whole conversion). The game shouts every new infection in chat. Humans can only run, walk and jump. Humans win if anyone is alive when time ends; Zombies win by infecting everyone.",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (arena center)"},
+      {key:"radius",type:"number",label:"Arena radius",default:20,min:6},
+    ],
+    pic:()=> PIC.base("#4a5240","#6a7558")
+      + PIC.p(70,56,"#5bbf3a")+`<circle cx="70" cy="56" r="8" fill="none" stroke="#8dff6a" stroke-width="2"/>`
+      + PIC.p(110,44,"#7ad0ff")+PIC.p(140,84,"#7ad0ff")+PIC.p(58,96,"#7ad0ff")+PIC.p(118,98,"#7ad0ff")
+      + PIC.cap("zombie (green) infects humans (blue) on touch"),
+    build:v=>{
+      const r=Number(v.radius)||16;
+      const sword=`minecraft:diamond_sword[enchantments={"minecraft:knockback":1}]`;
+      return [
+        ...mgTop("INFECTION (Zombies vs Humans)",[
+          "ONE random player becomes a fast Zombie; everyone else is an unarmed Human.",
+          "Humans can only run, walk and jump. A zombie that TOUCHES you infects you — no kill needed.",
+          "Chat announces every infection. Humans win if any survive; Zombies win by infecting all."
+        ]),
+        `# ▶ STEP 1 — build the sealed arena (run once):`,
+        ...arenaWalls(v.center, r, 8, "stone_bricks", "mossy_stone_bricks"),
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): make teams and pick ONE RANDOM zombie.`,
+        `/team add zombies`,
+        `/team add humans`,
+        `/team modify zombies color red`,
+        `/team modify humans color aqua`,
+        `/team join humans @a`,
+        `/execute as @r run team join zombies @s`,
+        `/tp @a ${v.center}`,
+        `/execute as @a[team=zombies] run tellraw @a [{"text":"☣ ","color":"red"},{"selector":"@s","color":"red"},{"text":" is the first ZOMBIE! Everyone else: RUN.","color":"red"}]`,
+        ``,
+        `# ▶ STEP 3 — RUN ONCE: a glowing sword for the zombie(s); strip humans to running only.`,
+        `/gamemode adventure @a`,
+        `/give @a[team=zombies] ${sword}`,
+        `/effect give @a[team=zombies] minecraft:speed 999999 0 true`,
+        `/effect give @a[team=zombies] minecraft:glowing 999999 0 true`,
+        `/clear @a[team=humans]`,
+        `/effect give @a[team=humans] minecraft:weakness 999999 9 true`,
+        ``,
+        `# ▶ STEP 4 — THE TAG (one command): a Zombie that touches a Human infects them.`,
+        `# REPEATING command block, "Always Active":`,
+        `/execute as @a[team=zombies] at @s run tag @a[team=humans,distance=..1.8] add infected`,
+        `# ▶ STEP 5 — five CHAIN blocks behind it, all "Always Active" (announce, convert, re-arm, cleanup):`,
+        `/execute as @a[tag=infected] run tellraw @a [{"text":"☣ ","color":"red"},{"selector":"@s","color":"red"},{"text":" was infected and joined the Zombies!","color":"red"}]`,
+        `/team join zombies @a[tag=infected]`,
+        `/execute as @a[tag=infected] run effect clear @s minecraft:weakness`,
+        `/execute as @a[tag=infected] run effect give @s minecraft:speed 999999 0 true`,
+        `/execute as @a[tag=infected] run effect give @s minecraft:glowing 999999 0 true`,
+        `/tag @a[tag=infected] remove infected`
+      ].join("\n");
+    }
+  },
+
+  mg_manhunt: {
+    label:"Manhunt",
+    doc:"Played across the WHOLE WORLD, so there's no built arena — just a small spawn pad to gather on. One player is the Speedrunner racing to beat the game; everyone else is a Hunter. Hunters get a glow-tracker so the runner can't vanish, and one command watches for the catch: the instant a Hunter is on top of the runner, chat announces the runner is caught.",
+    fields:[
+      {key:"spawn",type:"coords",label:"Spawn pad location"},
+    ],
+    pic:()=> PIC.r(0,0,200,152,"#2f3a4a")
+      + PIC.c(150,40,16,"#3a6b3a")+PIC.c(40,110,20,"#3a6b3a")+PIC.r(0,130,200,22,"#274a6b")
+      + PIC.p(150,40,"#e0d36b")+`<circle cx="150" cy="40" r="8" fill="none" stroke="#fff2a0" stroke-width="2"/>`
+      + PIC.p(60,70,"#e23b3b")+PIC.p(96,52,"#e23b3b")+PIC.p(80,104,"#e23b3b")
+      + PIC.cap("whole world — hunters (red) track the runner"),
+    build:v=>{
+      return [
+        ...mgTop("MANHUNT",[
+          "Played across the whole world — no arena, just a spawn pad.",
+          "One Speedrunner tries to beat the game; the Hunters try to kill the runner first.",
+          "Hunters get a glow-tracker; a catch is announced automatically."
+        ]),
+        `# ▶ STEP 1 — make a small spawn pad to gather on (run once):`,
+        `/fill ${box(v.spawn,3,0,0)} minecraft:smooth_stone`,
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): make teams and choose the runner.`,
+        `/team add runner`,
+        `/team add hunters`,
+        `/team modify runner color gold`,
+        `/team modify hunters color red`,
+        `/team join hunters @a`,
+        `/gamemode survival @a`,
+        `#   move the runner onto their team by name:  /team join runner Steve`,
+        ``,
+        `# ▶ STEP 3 — track the runner: REPEATING command block, "Always Active".`,
+        `/execute as @a[team=runner] run effect give @s minecraft:glowing 2 0 true`,
+        ``,
+        `# ▶ STEP 4 — THE TAG (one command): a Hunter catching the runner ends it.`,
+        `# REPEATING command block, "Always Active":`,
+        `/execute as @a[team=runner] at @s if entity @a[team=hunters,distance=..1.6] run tellraw @a [{"text":"⚔ The Hunters caught ","color":"red"},{"selector":"@a[team=runner,limit=1]","color":"red"},{"text":"! Hunters win.","color":"red"}]`,
+        `#   the runner wins by killing the Ender Dragon instead.`
+      ].join("\n");
+    }
+  },
+
+  mg_oitc: {
+    label:"One in the Chamber",
+    doc:"A walled arena with pillars for dodging behind. Everyone gets a bow with a single arrow and just one heart of health — so any arrow that connects is an instant kill. Make your shot count; a miss leaves you scrambling with a melee weapon. Most kills wins.",
+    fields:[
+      {key:"center",type:"coords",label:"Build at (arena center)"},
+      {key:"radius",type:"number",label:"Arena radius",default:20,min:6},
+      {key:"goal",type:"number",label:"Kills to win",default:10,min:1},
+    ],
+    pic:()=> PIC.base("#c8b07a","#e8d8a8")
+      + PIC.pillar(62,42)+PIC.pillar(138,42)+PIC.pillar(62,90)+PIC.pillar(138,90)
+      + PIC.p(36,66,"#e06b6b")+PIC.p(164,66,"#6b9be0")
+      + `<line x1="40" y1="66" x2="120" y2="58" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 3"/>`
+      + PIC.cap("one arrow, one heart — every hit kills"),
+    build:v=>{
+      const r=Number(v.radius)||16, goal=v.goal||10, o=Math.max(3,Math.floor(r/2));
+      return [
+        ...mgTop("ONE IN THE CHAMBER",[
+          "One bow, one arrow, one heart of health — any arrow that hits is an instant kill.",
+          "Miss and you're stuck with a melee weapon. First to "+goal+" kills wins."
+        ]),
+        `# ▶ STEP 1 — build the arena with cover pillars (run once):`,
+        ...arenaWalls(v.center, r, 6, "sandstone", "cut_sandstone"),
+        pillar(v.center, o, o, 3, "chiseled_sandstone"),
+        pillar(v.center, -o, o, 3, "chiseled_sandstone"),
+        pillar(v.center, o, -o, 3, "chiseled_sandstone"),
+        pillar(v.center, -o, -o, 3, "chiseled_sandstone"),
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): track kills and hand out the fragile kit.`,
+        `/scoreboard objectives add kills playerKillCount`,
+        `/scoreboard objectives setdisplay sidebar kills`,
+        `/gamemode survival @a`,
+        `/attribute @a minecraft:max_health base set 2`,
+        `/effect give @a minecraft:instant_health 1 10 true`,
+        `/give @a minecraft:bow`,
+        `/give @a minecraft:arrow 1`,
+        `/give @a minecraft:wooden_sword`,
+        ``,
+        `# ▶ STEP 3 — REPEATING command block, "Always Active". (Declares the winner at ${goal} kills.)`,
+        `/execute as @a[scores={kills=${goal}..}] run tellraw @a [{"selector":"@s","color":"gold"},{"text":" wins!"}]`
+      ].join("\n");
+    }
+  },
+
+  mg_deathswap: {
+    label:"Death Swap",
+    doc:"Played across the WHOLE WORLD, so there's no built arena. Two players each play normally, but every few minutes the game teleports them into each other's exact positions. The mind-game: maneuver yourself somewhere deadly right before a swap so your opponent lands in the trap. Outlive the other player.",
+    fields:[
+      {key:"pA",type:"text",label:"Player A name",default:"PlayerA"},
+      {key:"pB",type:"text",label:"Player B name",default:"PlayerB"},
+      {key:"mins",type:"number",label:"Swap every (min)",default:3,min:1},
+    ],
+    pic:()=> PIC.r(0,0,200,152,"#23303a")
+      + PIC.r(20,30,70,80,"#3a5a3a")+PIC.r(110,30,70,80,"#5a3a3a")
+      + PIC.p(55,70,"#6be08a")+PIC.p(145,70,"#e06b6b")
+      + `<path d="M88 56 q12 -10 24 0" stroke="#fff" stroke-width="2" fill="none" marker-end="url(#a)"/>`
+      + `<path d="M112 90 q-12 10 -24 0" stroke="#fff" stroke-width="2" fill="none"/>`
+      + `<defs><marker id="a" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#fff"/></marker></defs>`
+      + PIC.cap("two players swap places every few minutes"),
+    build:v=>{
+      const a=(v.pA||"PlayerA").trim(), b=(v.pB||"PlayerB").trim(), m=v.mins||3;
+      return [
+        ...mgTop("DEATH SWAP",[
+          "Whole-world game, no arena. Two players play normally.",
+          "Every ~"+m+" minutes they swap exact positions — lead your rival into a trap right before.",
+          "Last player alive wins."
+        ]),
+        `# ▶ EVERY ~${m} MINUTES — run these four lines in order (by hand or from a repeating clock):`,
+        `/execute at ${a} run summon minecraft:marker ~ ~ ~ {Tags:["swapA"]}`,
+        `/execute at ${b} run tp ${a} ~ ~ ~`,
+        `/tp ${b} @e[tag=swapA,limit=1]`,
+        `/kill @e[tag=swapA]`,
+        `#   replace the names above. Swapping 3+ players reliably needs a datapack.`
+      ].join("\n");
+    }
+  },
+
+  mg_parkour: {
+    label:"Parkour Timer",
+    doc:"Builds a start pad and a finish pad, then times each player's run between them — you add your own jumps in the gap. The clock resets the instant a player steps on the start and stops when they reach the finish. Fastest run wins.",
+    fields:[
+      {key:"start",type:"coords",label:"Start point"},
+      {key:"finish",type:"coords",label:"Finish point"},
+    ],
+    pic:()=> PIC.r(0,0,200,152,"#1c2530")
+      + PIC.r(20,100,22,16,"#2ecc71")
+      + PIC.r(60,82,12,10,"#7a8590")+PIC.r(86,64,12,10,"#7a8590")+PIC.r(112,70,12,10,"#7a8590")+PIC.r(134,50,12,10,"#7a8590")
+      + PIC.r(160,34,22,16,"#f1c40f")
+      + PIC.p(31,96,"#fff")
+      + PIC.cap("start (green) → jumps → finish (gold)"),
+    build:v=>{
+      return [
+        ...mgTop("PARKOUR TIMER",[
+          "Race a jumping course from the start pad to the finish pad.",
+          "Your timer resets on the start and stops at the finish.",
+          "Fastest time wins (sidebar counts ticks; ÷20 = seconds)."
+        ]),
+        `# ▶ STEP 1 — build start (emerald) and finish (gold) pads (run once); add your jumps between them:`,
+        `/fill ${box(v.start,1,0,0)} minecraft:emerald_block`,
+        `/fill ${box(v.finish,1,0,0)} minecraft:gold_block`,
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): make the timer.`,
+        `/scoreboard objectives add time dummy`,
+        `/scoreboard objectives setdisplay sidebar time`,
+        ``,
+        `# ▶ STEP 3 — REPEATING command block, "Always Active". (Ticks every runner's timer up.)`,
+        `/execute as @a[scores={time=0..}] run scoreboard players add @s time 1`,
+        `# ▶ STEP 4 — CHAIN block at the START, "Always Active". (Resets the timer when stepped on.)`,
+        `/execute positioned ${v.start} as @a[distance=..2] run scoreboard players set @s time 0`,
+        `# ▶ STEP 5 — CHAIN block at the FINISH, "Always Active". (Announces the finishing time.)`,
+        `/execute positioned ${v.finish} as @a[distance=..2,scores={time=1..}] run tellraw @a [{"selector":"@s"},{"text":" finished! Ticks: "},{"score":{"name":"@s","objective":"time"}}]`
+      ].join("\n");
+    }
+  },
+
+  mg_elytra: {
+    label:"Elytra Race",
+    doc:"Builds a raised launch platform at the start and a glass finish ring at the end; you design the flight path between. Every player gets elytra wings and a stack of rockets, then races the aerial course. First to cross the finish wins.",
+    fields:[
+      {key:"start",type:"coords",label:"Launch platform"},
+      {key:"finish",type:"coords",label:"Finish ring"},
+    ],
+    pic:()=> PIC.r(0,0,200,152,"#22405a")
+      + PIC.r(18,96,26,12,"#9aa7b2")
+      + `<circle cx="166" cy="44" r="20" fill="none" stroke="#bfe3ff" stroke-width="4"/>`
+      + `<path d="M40 96 q60 -70 120 -50" stroke="#fff" stroke-width="2" fill="none" stroke-dasharray="4 4"/>`
+      + PIC.p(31,92,"#fff")
+      + PIC.cap("launch pad → fly → finish ring"),
+    build:v=>{
+      return [
+        ...mgTop("ELYTRA RACE",[
+          "Everyone gets elytra and rockets and flies the course.",
+          "Boost through to the finish ring; first across wins."
+        ]),
+        `# ▶ STEP 1 — build the launch pad + glass finish ring (run once):`,
+        `/fill ${box(v.start,2,0,0)} minecraft:smooth_stone`,
+        `/fill ${box(v.finish,3,-3,3)} minecraft:glass hollow`,
+        `/fill ${box(v.finish,2,-2,2)} minecraft:air`,
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): gear everyone up and send them to the start.`,
+        `/give @a minecraft:elytra`,
+        `/give @a minecraft:firework_rocket 64`,
+        `/tp @a ${v.start}`,
+        ``,
+        `# ▶ STEP 3 — CHAIN/REPEATING command block at the FINISH, "Always Active". (Announces who crosses.)`,
+        `/execute positioned ${v.finish} as @a[distance=..5] run tellraw @a [{"selector":"@s","color":"gold"},{"text":" reached the finish!"}]`
+      ].join("\n");
+    }
+  },
+
+  mg_orerush: {
+    label:"Ore Rush",
+    doc:"Builds you a 'mine' — a walled pit packed solid with the target ore. Players drop in and dig as fast as they can; the sidebar tallies each haul live. First to the goal, or the biggest pile when time ends, wins.",
+    fields:[
+      {key:"center",type:"coords",label:"Build the mine at (top level)"},
+      {key:"radius",type:"number",label:"Mine radius",default:10,min:3},
+      {key:"ore",type:"datalist",list:"block-list",label:"Target ore",default:"diamond_ore"},
+      {key:"goal",type:"number",label:"Blocks to win",default:20,min:1},
+    ],
+    pic:()=> PIC.base("#3a3a3a","#6a6a6a")
+      + (()=>{let s="";for(let i=0;i<7;i++){for(let j=0;j<5;j++){s+=PIC.c(40+i*20,30+j*18,3.5,"#4fd0e0");}}return s;})()
+      + PIC.p(100,66,"#fff")
+      + PIC.cap("a pit packed with ore — dig the most"),
+    build:v=>{
+      const r=Number(v.radius)||8, ore=(v.ore||"diamond_ore").replace(/^minecraft:/,""), goal=v.goal||20;
+      return [
+        ...mgTop("ORE RUSH",[
+          "A pit packed with the target ore. Dig out as much as you can.",
+          "Your haul is tallied live. First to "+goal+" (or the most when time ends) wins."
+        ]),
+        `# ▶ STEP 1 — build the ore-packed mine (run once): a solid block of ore to dig into.`,
+        `/fill ${box(v.center,r,-8,-1)} minecraft:${ore}`,
+        `/fill ${box(v.center,r+1,-8,2)} minecraft:stone_bricks hollow`,
+        `/fill ${box(v.center,r+1,2,2)} minecraft:air`,
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): track the ore and hand out pickaxes.`,
+        `/scoreboard objectives add mined minecraft.mined:minecraft.${ore}`,
+        `/scoreboard objectives setdisplay sidebar mined`,
+        `/gamemode survival @a`,
+        `/give @a minecraft:iron_pickaxe[enchantments={"minecraft:efficiency":3}]`,
+        ``,
+        `# ▶ STEP 3 — REPEATING command block, "Always Active". (Declares the winner at ${goal} blocks.)`,
+        `/execute as @a[scores={mined=${goal}..}] run tellraw @a [{"selector":"@s","color":"aqua"},{"text":" mined the most!"}]`
+      ].join("\n");
+    }
+  },
+
+  mg_fishing: {
+    label:"Fishing Derby",
+    doc:"Builds you a fishing pond — a walled pool of water with a standing rim. Everyone casts off and competes to land the best haul: common cod/salmon = 1 point, exotic pufferfish/tropical fish = 3, treasure (nautilus shell / enchanted book) = 10. Highest score wins.",
+    fields:[
+      {key:"center",type:"coords",label:"Build the pond at (water level)"},
+      {key:"radius",type:"number",label:"Pond radius",default:10,min:3},
+      {key:"goal",type:"number",label:"Points to win",default:30,min:1},
+    ],
+    pic:()=> PIC.base("#7a6a4a","#a89060")
+      + PIC.r(34,28,132,86,"#2f7fd8")
+      + `<circle cx="70" cy="55" r="4" fill="#cfe6ff"/><circle cx="120" cy="80" r="4" fill="#cfe6ff"/><circle cx="100" cy="45" r="4" fill="#cfe6ff"/>`
+      + PIC.p(24,60,"#fff")+PIC.p(176,70,"#fff")
+      + PIC.cap("fish the pond — rarer catch = more points"),
+    build:v=>{
+      const r=Number(v.radius)||8, goal=v.goal||30;
+      return [
+        ...mgTop("FISHING DERBY",[
+          "Fish from the pond — rarer catches are worth MORE:",
+          "common (cod/salmon) = 1, exotic (pufferfish/tropical) = 3, treasure (nautilus shell/enchanted book) = 10.",
+          "Highest score — first to "+goal+", or the most at the end — wins."
+        ]),
+        `# ▶ STEP 1 — build the fishing pond (run once): stone basin filled with water.`,
+        `/fill ${box(v.center,r+1,-3,1)} minecraft:smooth_stone hollow`,
+        `/fill ${box(v.center,r,-2,0)} minecraft:water`,
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): set up scores, point-weights, and rods.`,
+        `/scoreboard objectives add score dummy`,
+        `/scoreboard objectives setdisplay sidebar score`,
+        `/scoreboard objectives add tmp dummy`,
+        `/scoreboard objectives add consts dummy`,
+        `/scoreboard objectives add f_cod minecraft.picked_up:minecraft.cod`,
+        `/scoreboard objectives add f_salmon minecraft.picked_up:minecraft.salmon`,
+        `/scoreboard objectives add f_puffer minecraft.picked_up:minecraft.pufferfish`,
+        `/scoreboard objectives add f_tropical minecraft.picked_up:minecraft.tropical_fish`,
+        `/scoreboard objectives add f_naut minecraft.picked_up:minecraft.nautilus_shell`,
+        `/scoreboard objectives add f_book minecraft.picked_up:minecraft.enchanted_book`,
+        `/scoreboard players set #x3 consts 3`,
+        `/scoreboard players set #x10 consts 10`,
+        `/give @a minecraft:fishing_rod[enchantments={"minecraft:luck_of_the_sea":3}]`,
+        ``,
+        `# ▶ STEP 3 — REPEATING command block, "Always Active". (Resets each score to recompute it.)`,
+        `/execute as @a run scoreboard players set @s score 0`,
+        `# ▶ STEP 4 — eight CHAIN blocks behind it, all "Always Active". (Add up catches by rarity.)`,
+        `/execute as @a run scoreboard players operation @s score += @s f_cod`,
+        `/execute as @a run scoreboard players operation @s score += @s f_salmon`,
+        `/execute as @a run scoreboard players operation @s tmp = @s f_puffer`,
+        `/execute as @a run scoreboard players operation @s tmp += @s f_tropical`,
+        `/execute as @a run scoreboard players operation @s tmp *= #x3 consts`,
+        `/execute as @a run scoreboard players operation @s score += @s tmp`,
+        `/execute as @a run scoreboard players operation @s tmp = @s f_naut`,
+        `/execute as @a run scoreboard players operation @s tmp += @s f_book`,
+        `/execute as @a run scoreboard players operation @s tmp *= #x10 consts`,
+        `/execute as @a run scoreboard players operation @s score += @s tmp`,
+        `# ▶ STEP 5 — CHAIN block behind those, "Always Active". (Announces the winner at ${goal} points.)`,
+        `/execute as @a[scores={score=${goal}..}] run tellraw @a [{"selector":"@s","color":"aqua"},{"text":" is the fishing champ!"}]`,
+        `#   note: picking these items up from non-fishing sources also counts.`
+      ].join("\n");
+    }
+  },
+
+  mg_battleroyale: {
+    label:"Battle Royale (Open)",
+    doc:"The survival classic on the OPEN WORLD — no arena on purpose. Everyone is flung far apart, scrambles to grab whatever gear and food they can find, then fights to be the last one alive. A short burst of resistance keeps the random drop from killing anyone instantly.",
+    fields:[
+      {key:"cx",type:"number",label:"Center X",default:0},
+      {key:"cz",type:"number",label:"Center Z",default:0},
+      {key:"spread",type:"number",label:"Spread distance",default:200,min:10},
+      {key:"weapon",type:"datalist",list:"item-list",label:"Starter weapon",default:"stone_sword"},
+    ],
+    pic:()=> PIC.r(0,0,200,152,"#2a3a2a")
+      + PIC.c(45,40,18,"#3a6b3a")+PIC.c(150,52,16,"#3a6b3a")+PIC.c(96,100,20,"#3a6b3a")+PIC.r(0,120,200,12,"#274a6b")
+      + PIC.p(45,40)+PIC.p(150,52)+PIC.p(96,100)+PIC.p(70,70)+PIC.p(130,90)
+      + PIC.cap("scattered across the open world"),
+    build:v=>{
+      const cx=v.cx===""?0:v.cx, cz=v.cz===""?0:v.cz, sp=v.spread||200, wep=(v.weapon||"stone_sword").replace(/^minecraft:/,"");
+      return [
+        ...mgTop("BATTLE ROYALE (OPEN)",[
+          "Whole-world game — everyone is scattered far apart with a basic kit.",
+          "Find gear, fight, and outlast the others — last player alive wins."
+        ]),
+        `# ▶ RUN ONCE (chat) to drop everyone in:`,
+        `/gamemode survival @a`,
+        `/effect give @a minecraft:resistance 8 4`,
+        `/spreadplayers ${cx} ${cz} 50 ${sp} false @a`,
+        `/give @a minecraft:${wep}`,
+        `/give @a minecraft:cooked_beef 16`,
+        ``,
+        `# ▶ REPEATING command block, "Always Active". (Crowns the last player standing.)`,
+        `/execute as @a[gamemode=survival,limit=1] if entity @a[gamemode=survival] unless entity @a[gamemode=survival,limit=2] run tellraw @a [{"selector":"@s","color":"gold"},{"text":" is the last one standing!"}]`
+      ].join("\n");
+    }
+  },
+
+  mg_br_stadium: {
+    label:"Battle Royale (Team Arena)",
+    doc:"A 2-to-6 team battle in a stadium built for fun fights — a raised central platform and cover pillars to push and flank around. Pick how many teams, and players are RANDOMLY split between them. Each player's nametag turns their team's colour, and every team spawns on its own coloured pad spaced evenly around the arena. Pick from a big list of starter weapons (swords, axes, trident, mace, bow/crossbow with arrows, or a knockback stick). Everyone is locked in Adventure mode, so NOBODY can mine the arena apart — but you CAN place your blocks for cover and bridges. Last team with anyone alive wins.",
+    fields:[
+      {key:"center",type:"coords",label:"Arena center"},
+      {key:"teams",type:"select",label:"Number of teams",default:"2",options:[
+        ["2","2 teams"],["3","3 teams"],["4","4 teams"],["5","5 teams"],["6","6 teams"]
+      ]},
+      {key:"radius",type:"number",label:"Arena radius",default:26,min:8,hint:"bigger for more teams"},
+      {key:"height",type:"number",label:"Wall height",default:10,min:3},
+      {key:"arena",type:"datalist",list:"block-list",label:"Arena block",default:"sandstone"},
+      {key:"weapon",type:"select",label:"Starter weapon",default:"iron_sword",options:[
+        ["wooden_sword","Wooden Sword"],
+        ["stone_sword","Stone Sword"],
+        ["iron_sword","Iron Sword"],
+        ["diamond_sword","Diamond Sword"],
+        ["netherite_sword","Netherite Sword"],
+        ["iron_axe","Iron Axe"],
+        ["diamond_axe","Diamond Axe"],
+        ["trident","Trident"],
+        ["mace","Mace"],
+        ["bow","Bow (+ arrows)"],
+        ["crossbow","Crossbow (+ arrows)"],
+        ["stick_kb","Knockback Stick"],
+      ]},
+      {key:"block",type:"datalist",list:"block-list",label:"Placeable block",default:"cobblestone"},
+      {key:"blockCount",type:"number",label:"How many blocks",default:64,min:1},
+      {key:"food",type:"datalist",list:"item-list",label:"Food item",default:"cooked_beef"},
+      {key:"foodCount",type:"number",label:"How much food",default:16,min:0},
+    ],
+    pic:()=> PIC.base("#d8c79a","#9a8a5a")
+      + PIC.r(20,16,30,24,"#b8443a")+PIC.r(150,16,30,24,"#3a5ab8")+PIC.r(20,92,30,24,"#3a8a3a")+PIC.r(150,92,30,24,"#c9b23a")
+      + PIC.r(84,52,32,36,"#cab98a")
+      + PIC.pillar(70,40)+PIC.pillar(130,40)+PIC.pillar(70,100)+PIC.pillar(130,100)
+      + PIC.p(35,28,"#ff7a6a")+PIC.p(165,28,"#7a9aff")+PIC.p(35,104,"#7ae08a")+PIC.p(165,104,"#f0e07a")
+      + PIC.cap("2–6 random teams, each on its own corner"),
+    build:v=>{
+      const r=Number(v.radius)||24, h=Number(v.height)||10;
+      const nTeams=Math.min(6,Math.max(2,Number(v.teams)||2));
+      const arena=(v.arena||"sandstone").replace(/^minecraft:/,"");
+      const blk=(v.block||"cobblestone").replace(/^minecraft:/,"");
+      const bc=Number(v.blockCount)||64;
+      const food=(v.food||"cooked_beef").replace(/^minecraft:/,"");
+      const fc=v.foodCount===""?16:Number(v.foodCount);
+      // weapon (the picker value -> the actual give string)
+      const wsel=v.weapon||"iron_sword";
+      const weaponGive = wsel==="stick_kb"
+        ? 'minecraft:stick[enchantments={"minecraft:knockback":2}]'
+        : 'minecraft:'+wsel.replace(/^minecraft:/,"");
+      const ranged = (wsel==="bow"||wsel==="crossbow");
+      // team palette (name = team colour, also a valid text colour; + matching concrete pad)
+      const PAL=[["red","red_concrete","RED"],["blue","blue_concrete","BLUE"],["green","green_concrete","GREEN"],
+                 ["yellow","yellow_concrete","YELLOW"],["aqua","light_blue_concrete","AQUA"],["light_purple","magenta_concrete","PURPLE"]];
+      const p=(v.center||"~ ~ ~").split(/\s+/), X=p[0]||"~", Y=p[1]||"~", Z=p[2]||"~";
+      const off=Math.max(3,Math.floor(r/2)), rad=Math.max(4,r-3);
+      const spawns=PAL.slice(0,nTeams).map((t,i)=>{
+        const th=2*Math.PI*i/nTeams;
+        return {name:t[0], block:t[1], label:t[2], dx:Math.round(rad*Math.cos(th)), dz:Math.round(rad*Math.sin(th))};
+      });
+      const pads=["red_concrete","blue_concrete","green_concrete","yellow_concrete","light_blue_concrete","magenta_concrete"];
+      const placeable=`minecraft:${blk}[can_place_on={blocks:["minecraft:${arena}","minecraft:${blk}","minecraft:dirt","minecraft:stone","minecraft:sand","minecraft:${pads.join('","minecraft:')}"]}]`;
+      const out=[
+        ...mgTop("BATTLE ROYALE (TEAM ARENA)",[
+          nTeams+" teams — players split RANDOMLY; nametags show each team's colour.",
+          "Each team spawns on its own coloured pad around the arena; the centre has cover to fight over.",
+          "Adventure mode (can't mine the arena, CAN place your blocks). Last team with anyone alive wins."
+        ]),
+        `# ▶ STEP 1 — build the fight arena (run once, in order):`,
+        ...arenaWalls(v.center, r, h, arena, arena),
+        `/fill ${box(v.center,3,1,2)} minecraft:${arena}   # central cover platform`,
+        pillar(v.center, off, off, 3, arena),
+        pillar(v.center, -off, off, 3, arena),
+        pillar(v.center, off, -off, 3, arena),
+        pillar(v.center, -off, -off, 3, arena),
+        `# coloured spawn pads — one per team, spaced around the arena:`,
+        ...spawns.map(s=>`/fill ${axPM(X,s.dx-2)} ${Y} ${axPM(Z,s.dz-2)} ${axPM(X,s.dx+2)} ${Y} ${axPM(Z,s.dz+2)} minecraft:${s.block}`),
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): make ${nTeams} colour-coded teams and split players RANDOMLY.`,
+        ...spawns.map(s=>`/team add ${s.name}`),
+        ...spawns.map(s=>`/team modify ${s.name} color ${s.name}`),
+        `/scoreboard objectives add pick dummy`,
+        `/execute as @a store result score @s pick run random value 1..${nTeams}`,
+        ...spawns.map((s,i)=>`/execute as @a[scores={pick=${i+1}}] run team join ${s.name} @s`),
+        ``,
+        `# ▶ STEP 3 — RUN ONCE: kit everyone, then send each team to its pad.`,
+        `/gamemode adventure @a`,
+        `/effect give @a minecraft:resistance 6 4`,
+        `/give @a ${weaponGive}`,
+        ...(ranged?[`/give @a minecraft:arrow 32`]:[]),
+        `/give @a ${placeable} ${bc}`,
+        ...(fc>0?[`/give @a minecraft:${food} ${fc}`]:[`# (no food in the kit)`]),
+        ...spawns.map(s=>`/tp @a[team=${s.name}] ${axPM(X,s.dx)} ${axPM(Y,1)} ${axPM(Z,s.dz)}`),
+        `/scoreboard objectives add br_out deathCount`,
+        ``,
+        `# ▶ STEP 4 — REPEATING command block, "Always Active". (Knocked-out players become spectators.)`,
+        `/execute as @a[scores={br_out=1..}] run gamemode spectator @s`,
+        `/scoreboard players reset @a br_out`,
+        `# ▶ STEP 5 — ${nTeams} CHAIN blocks, "Always Active" (one per team). Last team alive wins:`,
+        ...spawns.map(s=>`/execute if entity @a[team=${s.name},gamemode=adventure] unless entity @a[gamemode=adventure,team=!${s.name}] run tellraw @a [{"text":"${s.label} team wins the Battle Royale!","color":"${s.name}"}]`),
+        `#   (these fire each tick once only one team is left — press once, or accept the repeat.)`
+      ];
+      return out.join("\n");
+    }
+  },
+
+  mg_ctf: {
+    label:"Capture the Flag",
+    doc:"Two teams, two bases at opposite ends, and a wool flag sitting on each base. Steal the ENEMY flag and carry it back to your own base — without dying — to win. You're in Adventure mode and your shears can ONLY break the enemy flag, so nobody can punch apart the other team's base or their own; the only block you can take is the flag itself. Drop dead while carrying it and the flag teleports straight back home, so you have to fight your way there alive. Players are split randomly and nametags show team colour.",
+    fields:[
+      {key:"center",type:"coords",label:"Arena center"},
+      {key:"radius",type:"number",label:"Arena radius",default:26,min:10,hint:"bigger = longer matches"},
+      {key:"height",type:"number",label:"Wall height",default:8,min:3},
+      {key:"arena",type:"datalist",list:"block-list",label:"Arena block",default:"stone_bricks"},
+      {key:"weapon",type:"select",label:"Combat weapon",default:"iron_sword",options:[
+        ["wooden_sword","Wooden Sword"],["stone_sword","Stone Sword"],["iron_sword","Iron Sword"],
+        ["diamond_sword","Diamond Sword"],["netherite_sword","Netherite Sword"],
+        ["iron_axe","Iron Axe"],["diamond_axe","Diamond Axe"],["trident","Trident"],["mace","Mace"],
+        ["bow","Bow (+ arrows)"],["crossbow","Crossbow (+ arrows)"],
+      ]},
+    ],
+    pic:()=> PIC.base("#7d8a72","#b6c0a8")
+      // red base (left) + blue base (right)
+      + PIC.r(16,30,34,70,"#b8443a")+PIC.r(150,30,34,70,"#3a5ab8")
+      + `<rect x="28" y="56" width="10" height="10" fill="#e23b3b" stroke="#7a1f1f" stroke-width="2"/>`
+      + `<rect x="162" y="56" width="10" height="10" fill="#3b6be2" stroke="#1f2f7a" stroke-width="2"/>`
+      // mid cover
+      + PIC.pillar(86,40)+PIC.pillar(114,90)+PIC.r(96,52,8,36,"#9aa78c")
+      + PIC.p(50,50,"#ff7a6a")+PIC.p(150,86,"#7a9aff")
+      + PIC.cap("steal the enemy flag, run it home alive"),
+    build:v=>{
+      const r=Number(v.radius)||26, h=Number(v.height)||8;
+      const arena=(v.arena||"stone_bricks").replace(/^minecraft:/,"");
+      const wsel=v.weapon||"iron_sword";
+      const weaponGive='minecraft:'+wsel.replace(/^minecraft:/,"");
+      const ranged=(wsel==="bow"||wsel==="crossbow");
+      const p=(v.center||"~ ~ ~").split(/\s+/), X=p[0]||"~", Y=p[1]||"~", Z=p[2]||"~";
+      const d=r-3;                                   // base distance from centre
+      const redBase = `${axPM(X,-d)} ${axPM(Y,1)} ${Z}`;   // standing spot, west
+      const blueBase= `${axPM(X,d)} ${axPM(Y,1)} ${Z}`;    // standing spot, east
+      const redFlag = `${axPM(X,-d)} ${axPM(Y,1)} ${Z}`;   // red_wool sits here
+      const blueFlag= `${axPM(X,d)} ${axPM(Y,1)} ${Z}`;    // blue_wool sits here
+      const off=Math.max(4,Math.floor(r/3));
+      const pad=(dx,block)=>`/fill ${axPM(X,dx-2)} ${Y} ${axPM(Z,-2)} ${axPM(X,dx+2)} ${Y} ${axPM(Z,2)} minecraft:${block}`;
+      return [
+        ...mgTop("CAPTURE THE FLAG (Red vs Blue)",[
+          "Each base has a wool flag. Steal the ENEMY flag and carry it back to your base to win.",
+          "Adventure mode: your shears break ONLY the enemy flag — you can't grief either base.",
+          "Die while carrying and the flag returns home, so you must survive the run back."
+        ]),
+        `# ▶ STEP 1 — build the arena, two bases and the flags (run once, in order):`,
+        ...arenaWalls(v.center, r, h, arena, arena),
+        pad(-d,"red_concrete"),
+        pad(d,"blue_concrete"),
+        `/setblock ${redFlag} minecraft:red_wool      # RED's flag (Blue must steal this)`,
+        `/setblock ${blueFlag} minecraft:blue_wool    # BLUE's flag (Red must steal this)`,
+        `# some midfield cover for longer fights:`,
+        `/fill ${box(v.center,1,1,3)} minecraft:${arena}`,
+        pillar(v.center, off, off, 3, arena),
+        pillar(v.center, -off, off, 3, arena),
+        pillar(v.center, off, -off, 3, arena),
+        pillar(v.center, -off, -off, 3, arena),
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): make colour-coded teams and split players RANDOMLY.`,
+        `/team add red`,
+        `/team add blue`,
+        `/team modify red color red`,
+        `/team modify blue color blue`,
+        `/scoreboard objectives add pick dummy`,
+        `/execute as @a store result score @s pick run random value 1..2`,
+        `/execute as @a[scores={pick=1}] run team join red @s`,
+        `/execute as @a[scores={pick=2}] run team join blue @s`,
+        ``,
+        `# ▶ STEP 3 — RUN ONCE: scoreboards, kit, and send each team home.`,
+        `/scoreboard objectives add cap_blue minecraft.picked_up:minecraft.blue_wool   # Red carrying Blue's flag`,
+        `/scoreboard objectives add cap_red minecraft.picked_up:minecraft.red_wool     # Blue carrying Red's flag`,
+        `/scoreboard objectives add deaths deathCount`,
+        `/gamemode adventure @a`,
+        `/give @a ${weaponGive}`,
+        ...(ranged?[`/give @a minecraft:arrow 32`]:[]),
+        `# each team's shears can break ONLY the enemy flag (so bases can't be griefed):`,
+        `/give @a[team=red] minecraft:shears[can_break={blocks:["minecraft:blue_wool"]}]`,
+        `/give @a[team=blue] minecraft:shears[can_break={blocks:["minecraft:red_wool"]}]`,
+        `/tp @a[team=red] ${redBase}`,
+        `/tp @a[team=blue] ${blueBase}`,
+        ``,
+        `# ▶ STEP 4 — make flag-carriers glow: REPEATING command block, "Always Active".`,
+        `/effect give @a[scores={cap_blue=1..}] minecraft:glowing 2 0 true`,
+        `/effect give @a[scores={cap_red=1..}] minecraft:glowing 2 0 true`,
+        ``,
+        `# ▶ STEP 5 — RETURN-ON-DEATH: four CHAIN blocks, "Always Active". A carrier who dies sends the flag home.`,
+        `/execute if entity @a[team=red,scores={deaths=1..,cap_blue=1..}] run setblock ${blueFlag} minecraft:blue_wool`,
+        `/execute as @a[team=red,scores={deaths=1..,cap_blue=1..}] run clear @s minecraft:blue_wool`,
+        `/execute if entity @a[team=blue,scores={deaths=1..,cap_red=1..}] run setblock ${redFlag} minecraft:red_wool`,
+        `/execute as @a[team=blue,scores={deaths=1..,cap_red=1..}] run clear @s minecraft:red_wool`,
+        `# CHAIN — wipe the picked-up counts of anyone who just died, then reset deaths:`,
+        `/scoreboard players set @a[scores={deaths=1..}] cap_blue 0`,
+        `/scoreboard players set @a[scores={deaths=1..}] cap_red 0`,
+        `/scoreboard players reset @a deaths`,
+        ``,
+        `# ▶ STEP 6 — WIN CHECK: two CHAIN blocks, "Always Active". Carry the enemy flag onto your base to win.`,
+        `/execute positioned ${redBase} as @a[team=red,scores={cap_blue=1..},distance=..4] run tellraw @a [{"text":"🚩 RED captured the flag — RED wins!","color":"red"}]`,
+        `/execute positioned ${blueBase} as @a[team=blue,scores={cap_red=1..},distance=..4] run tellraw @a [{"text":"🚩 BLUE captured the flag — BLUE wins!","color":"blue"}]`,
+        `#   (win lines repeat once a flag is home — press once, or wrap in a one-shot.)`
+      ].join("\n");
+    }
+  },
+  mg_dropper: {
+    label:"Dropper",
+    doc:"Builds a tall vertical shaft with a splash of water at the bottom (you sprinkle obstacle blocks inside). Players launch from the top and have to plummet all the way down without smacking into anything, landing safely in the water. One wrong line and it's splat. Survive the fall to win.",
+    fields:[
+      {key:"top",type:"coords",label:"Launch point (top)"},
+      {key:"bottom",type:"coords",label:"Landing point (water, bottom)"},
+    ],
+    pic:()=> PIC.r(0,0,200,152,"#10141a")
+      + PIC.r(64,8,72,118,"#1c2630")
+      + `<rect x="64" y="8" width="72" height="118" fill="none" stroke="#3a4a5a" stroke-width="3"/>`
+      + PIC.r(78,40,16,8,"#7a8590")+PIC.r(110,66,16,8,"#7a8590")+PIC.r(86,92,16,8,"#7a8590")
+      + PIC.r(64,112,72,14,"#2f7fd8")
+      + PIC.p(100,20,"#fff")
+      + PIC.cap("fall down, dodge blocks, land in water"),
+    build:v=>{
+      return [
+        ...mgTop("DROPPER",[
+          "Fall from the top of the shaft, dodging obstacles all the way down.",
+          "Land in the water pool at the bottom to survive and score a win."
+        ]),
+        `# ▶ STEP 1 — build the shaft walls + water landing (run once). Add obstacle blocks inside yourself:`,
+        `/fill ${box(v.top,8,0,0)} minecraft:glass`,
+        `/fill ${box(v.bottom,6,0,3)} minecraft:smooth_stone hollow`,
+        `/fill ${box(v.bottom,5,1,1)} minecraft:water`,
+        ``,
+        `# ▶ STEP 2 — RUN ONCE (chat): make a win counter.`,
+        `/scoreboard objectives add wins dummy`,
+        `/scoreboard objectives setdisplay sidebar wins`,
+        ``,
+        `# ▶ STEP 3 — REPEATING command block, "Always Active". (Detects a safe landing in the water.)`,
+        `/execute positioned ${v.bottom} as @a[distance=..4] run title @s title {"text":"You made it!","color":"aqua"}`,
+        `/execute positioned ${v.bottom} as @a[distance=..4] run scoreboard players add @s wins 1`,
+        ``,
+        `# ▶ STEP 4 — to send a player up to play, press a command block with:`,
+        `/tp @p ${v.top}`
+      ].join("\n");
+    }
+  },
+};
+
+/* ---------------------------------------------------------------- command menu */
+const MENU = [
+  ["Entities", ["summon","display"]],
+  ["Items",    ["give"]],
+  ["Players",  ["gamemode","effect","xp","advancement","title","tp","enchant","clear","kill"]],
+  ["World",    ["time","weather","gamerule","difficulty","fill","setblock"]],
+  ["Logic",    ["execute","ifelse","whileloop","trigger","variable"]],
+  ["Minigames",["mg_arena","mg_spleef","mg_koth","mg_mobarena","mg_deathmatch","mg_sumo","mg_tnttag","mg_tag","mg_hideseek","mg_infection","mg_manhunt","mg_oitc","mg_deathswap","mg_parkour","mg_elytra","mg_orerush","mg_fishing","mg_battleroyale","mg_br_stadium","mg_ctf","mg_dropper"]],
+];
+const cmdLabel = id => id==="summon" ? "/summon" : id==="give" ? "/give" : GEN[id].label;
+
+function buildMenu(){
+  const m = $("cmd-menu"); m.innerHTML="";
+  MENU.forEach(([group,ids])=>{
+    const g=document.createElement("div"); g.className="menu-group";
+    g.innerHTML = `<span class="menu-label">${group}</span>`;
+    ids.forEach(id=>{
+      const c=document.createElement("div"); c.className="chip"; c.dataset.cmd=id; c.textContent=cmdLabel(id);
+      c.addEventListener("click", ()=>selectCommand(id));
+      g.appendChild(c);
+    });
+    m.appendChild(g);
+  });
+}
+function selectCommand(id){
+  activeCmd = id;
+  document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("active", c.dataset.cmd===id));
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+  if(id==="summon")      $("panel-summon").classList.add("active");
+  else if(id==="give")   $("panel-give").classList.add("active");
+  else { renderGenericFields(GEN[id]); $("panel-generic").classList.add("active"); }
+  render();
+}
+
+/* ---------------------------------------------------------------- events */
+// re-render on any input across panels + version bar
+document.addEventListener("input", e=>{ if(e.target.closest(".verbar,.panel")) render(); });
+document.addEventListener("change", e=>{ if(e.target.closest(".verbar,.panel")) render(); });
+
+$("add-ench").addEventListener("click", ()=>{ addEnchRow(); render(); });
+
+// copy
+$("copy").addEventListener("click", ()=>{
+  navigator.clipboard.writeText(window.__cmd || "").then(()=>{
+    const b=$("copy"); b.textContent="Copied!"; b.classList.add("ok");
+    setTimeout(()=>{ b.textContent="Copy"; b.classList.remove("ok"); },1200);
+  });
+});
+
+// examples
+$("s-example").addEventListener("click", ()=>{
+  $("s-entity").value="wither_skeleton";
+  $("s-name").value="The Gatekeeper"; $("s-namecolor").value="dark_red";
+  $("s-namevis").checked=true; $("s-glow").checked=true; $("s-persist").checked=true;
+  $("s-health").value="80"; $("s-maxhealth").value="80";
+  render();
+});
+function resetGiveExtras(){
+  ["g-dye-on","g-unbreak","g-glint"].forEach(id=>$(id).checked=false);
+  ["g-trim-pat","g-trim-mat","g-head","g-itemmodel","g-rarity","g-cmd","g-lore"].forEach(id=>$(id).value="");
+  $("ench-rows").innerHTML="";
+}
+$("g-example").addEventListener("click", ()=>{
+  resetGiveExtras();
+  $("g-item").value="netherite_sword";
+  $("g-name").value="Worldbreaker"; $("g-namecolor").value="gold";
+  $("g-lore").value="Forged beyond the void\nNothing survives the swing";
+  $("g-unbreak").checked=true; $("g-glint").checked=true; $("g-rarity").value="epic";
+  addEnchRow("sharpness",5); addEnchRow("looting",3); addEnchRow("fire_aspect",2); addEnchRow("mending",1);
+  render();
+});
+$("g-example2").addEventListener("click", ()=>{
+  resetGiveExtras();
+  $("g-item").value="leather_chestplate";
+  $("g-name").value="Royal Cuirass"; $("g-namecolor").value="light_purple";
+  $("g-dye-on").checked=true; $("g-dye").value="#7b2fbe";
+  $("g-trim-pat").value="silence"; $("g-trim-mat").value="amethyst";
+  $("g-rarity").value="rare"; $("g-unbreak").checked=true;
+  addEnchRow("protection",4);
+  render();
+});
+
+/* ---------------------------------------------------------------- init */
+addEnchRow("sharpness", 5);
+buildMenu();
+selectCommand("summon");
+</script>
+</body>
+</html>
